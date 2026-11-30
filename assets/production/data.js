@@ -83,6 +83,90 @@ window.PRODUCTION_DATA = {
         }
       ],
       "sheets": []
+    },
+    {
+      "date": "2026-11-29",
+      "highStandardAdded": 10,
+      "codeAdded": 390,
+      "gptUsdUnits": 24232300,
+      "claudeCnyFen": 56211,
+      "accountCount": 4,
+      "note": "代码资产新增 390 个，高标准资产新增 10 个。归档 8 张代码资产原尺寸总览图；号池账号数沿用上一条记录。",
+      "thumbnails": [
+        {
+          "id": "2026-11-29-code-overview-01",
+          "category": "code",
+          "kind": "overview",
+          "name": "代码资产 · 001–050",
+          "src": "assets/production/2026-11-29/contact_sheet_01_001-050.jpg",
+          "width": 3840,
+          "height": 6430
+        },
+        {
+          "id": "2026-11-29-code-overview-02",
+          "category": "code",
+          "kind": "overview",
+          "name": "代码资产 · 051–100",
+          "src": "assets/production/2026-11-29/contact_sheet_02_051-100.jpg",
+          "width": 3840,
+          "height": 6430
+        },
+        {
+          "id": "2026-11-29-code-overview-03",
+          "category": "code",
+          "kind": "overview",
+          "name": "代码资产 · 101–150",
+          "src": "assets/production/2026-11-29/contact_sheet_03_101-150.jpg",
+          "width": 3840,
+          "height": 6430
+        },
+        {
+          "id": "2026-11-29-code-overview-04",
+          "category": "code",
+          "kind": "overview",
+          "name": "代码资产 · 151–200",
+          "src": "assets/production/2026-11-29/contact_sheet_04_151-200.jpg",
+          "width": 3840,
+          "height": 6430
+        },
+        {
+          "id": "2026-11-29-code-overview-05",
+          "category": "code",
+          "kind": "overview",
+          "name": "代码资产 · 201–250",
+          "src": "assets/production/2026-11-29/contact_sheet_05_201-250.jpg",
+          "width": 3840,
+          "height": 6430
+        },
+        {
+          "id": "2026-11-29-code-overview-06",
+          "category": "code",
+          "kind": "overview",
+          "name": "代码资产 · 251–300",
+          "src": "assets/production/2026-11-29/contact_sheet_06_251-300.jpg",
+          "width": 3840,
+          "height": 6430
+        },
+        {
+          "id": "2026-11-29-code-overview-07",
+          "category": "code",
+          "kind": "overview",
+          "name": "代码资产 · 301–350",
+          "src": "assets/production/2026-11-29/contact_sheet_07_301-350.jpg",
+          "width": 3840,
+          "height": 6430
+        },
+        {
+          "id": "2026-11-29-code-overview-08",
+          "category": "code",
+          "kind": "overview",
+          "name": "代码资产 · 351–390",
+          "src": "assets/production/2026-11-29/contact_sheet_08_351-390.jpg",
+          "width": 3840,
+          "height": 5210
+        }
+      ],
+      "sheets": []
     }
   ]
 };
