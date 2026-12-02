@@ -260,6 +260,99 @@ window.PRODUCTION_DATA = {
         }
       ],
       "sheets": []
+    },
+    {
+      "date": "2026-12-01",
+      "highStandardAdded": 52,
+      "codeAdded": 400,
+      "gptUsdUnits": 32123455,
+      "claudeCnyFen": 0,
+      "accountCount": 10,
+      "note": "高标准资产新增 52 个（Cases 070–121），代码资产新增 400 个（Acceptance 001–400）。号池账号数沿用上一条记录。",
+      "thumbnails": [
+        {
+          "id": "2026-12-01-cases-070-121",
+          "category": "high",
+          "kind": "overview",
+          "name": "高标准资产 · Cases 070–121",
+          "src": "assets/production/2026-12-01/cases-070-121.jpg",
+          "width": 5226,
+          "height": 2888
+        },
+        {
+          "id": "2026-12-01-acceptance-001-050",
+          "category": "code",
+          "kind": "overview",
+          "name": "代码资产 · Acceptance 001–050",
+          "src": "assets/production/2026-12-01/acceptance_001-050.jpg",
+          "width": 3500,
+          "height": 2940
+        },
+        {
+          "id": "2026-12-01-acceptance-051-100",
+          "category": "code",
+          "kind": "overview",
+          "name": "代码资产 · Acceptance 051–100",
+          "src": "assets/production/2026-12-01/acceptance_051-100.jpg",
+          "width": 3500,
+          "height": 2940
+        },
+        {
+          "id": "2026-12-01-acceptance-101-150",
+          "category": "code",
+          "kind": "overview",
+          "name": "代码资产 · Acceptance 101–150",
+          "src": "assets/production/2026-12-01/acceptance_101-150.jpg",
+          "width": 3500,
+          "height": 2940
+        },
+        {
+          "id": "2026-12-01-acceptance-151-200",
+          "category": "code",
+          "kind": "overview",
+          "name": "代码资产 · Acceptance 151–200",
+          "src": "assets/production/2026-12-01/acceptance_151-200.jpg",
+          "width": 3500,
+          "height": 2940
+        },
+        {
+          "id": "2026-12-01-acceptance-201-250",
+          "category": "code",
+          "kind": "overview",
+          "name": "代码资产 · Acceptance 201–250",
+          "src": "assets/production/2026-12-01/acceptance_201-250.jpg",
+          "width": 3500,
+          "height": 2940
+        },
+        {
+          "id": "2026-12-01-acceptance-251-300",
+          "category": "code",
+          "kind": "overview",
+          "name": "代码资产 · Acceptance 251–300",
+          "src": "assets/production/2026-12-01/acceptance_251-300.jpg",
+          "width": 3500,
+          "height": 2940
+        },
+        {
+          "id": "2026-12-01-acceptance-301-350",
+          "category": "code",
+          "kind": "overview",
+          "name": "代码资产 · Acceptance 301–350",
+          "src": "assets/production/2026-12-01/acceptance_301-350.jpg",
+          "width": 3500,
+          "height": 2940
+        },
+        {
+          "id": "2026-12-01-acceptance-351-400",
+          "category": "code",
+          "kind": "overview",
+          "name": "代码资产 · Acceptance 351–400",
+          "src": "assets/production/2026-12-01/acceptance_351-400.jpg",
+          "width": 3500,
+          "height": 2940
+        }
+      ],
+      "sheets": []
     }
   ]
 };
