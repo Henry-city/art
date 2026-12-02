@@ -137,7 +137,7 @@
         {
           "acceptance": {
             "status": "partial",
-            "passed": 8,
+            "passed": 11,
             "failed": null,
             "pending": null
           },
