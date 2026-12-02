@@ -17,3 +17,4 @@
 
 .production-backups/
 assets/production/data.js.tmp
+.production-job/
