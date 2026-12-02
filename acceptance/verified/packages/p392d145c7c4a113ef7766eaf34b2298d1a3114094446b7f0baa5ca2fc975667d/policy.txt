@@ -1,0 +1,320 @@
+"""Feedback knob policy installed by assigning controls_demo.KnobTurnPolicy.
+
+The original robot, colliders, target joint and ControlState remain authoritative.
+This module only reads the target joint and commands the original robot actuators.
+"""
+
+import math
+
+import mujoco
+import numpy as np
+from scipy.spatial.transform import Rotation, Slerp
+
+from molmo_spaces.policy.solvers.object_manipulation.control_policy import _ControlPolicy
+
+
+def resolve_knob_goal(initial_q, angle_degrees, target_range, joint_range=None):
+    """Resolve a signed, unwrapped goal and reject contradictory target bands.
+
+    ``initial_q`` is ControlState.initial_q, rather than an assumed zero or the
+    potentially changed joint position at the end of the approach. All returned
+    and range values are radians. With no signed instruction, the band midpoint
+    retains the original absolute-target task's meaning.
+    """
+    initial_q = float(initial_q)
+    if not math.isfinite(initial_q):
+        raise ValueError("knob initial_q must be finite")
+    try:
+        low, high = (float(x) for x in target_range)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("knob target_range must contain two finite ordered positions") from exc
+    if not (math.isfinite(low) and math.isfinite(high) and low <= high):
+        raise ValueError("knob target_range must contain two finite ordered positions")
+    if angle_degrees is None:
+        goal = (low + high) / 2
+    else:
+        angle_degrees = float(angle_degrees)
+        if not math.isfinite(angle_degrees) or angle_degrees == 0:
+            raise ValueError("knob angle_degrees must be finite and nonzero")
+        goal = initial_q + math.radians(angle_degrees)
+        if not low - 1e-9 <= goal <= high + 1e-9:
+            raise ValueError("knob target_range must contain initial_q + radians(angle_degrees)")
+    if joint_range is not None:
+        try:
+            joint_low, joint_high = (float(x) for x in joint_range)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("knob joint_range must contain two finite ordered limits") from exc
+        if not (math.isfinite(joint_low) and math.isfinite(joint_high) and joint_low < joint_high):
+            raise ValueError("knob joint_range must contain two finite ordered limits")
+        if low < joint_low - 1e-9 or high > joint_high + 1e-9:
+            raise ValueError("knob target_range exceeds the physical joint limits")
+        if not joint_low - 1e-9 <= initial_q <= joint_high + 1e-9:
+            raise ValueError("knob initial_q is outside the physical joint limits")
+    return goal
+
+
+class AdaptiveKnobTurnPolicy(_ControlPolicy):
+    """Approach, grasp, turn with feedback, release, withdraw and observe."""
+
+    DEFAULTS = {
+        "pregrasp_distance_m": 0.09,
+        "approach_duration_s": 1.0,
+        "ingress_duration_s": 1.2,
+        "grasp_duration_s": 1.0,
+        "gripper_close_command": 230.0,
+        "max_turn_speed_rad_s": 0.6,
+        "lead_angle_rad": 0.12,
+        "position_gain": 2.5,
+        "velocity_gain_s": 0.12,
+        "slowdown_distance_rad": 0.18,
+        "min_turn_speed_rad_s": 0.025,
+        "settle_angle_tolerance_deg": 0.5,
+        "settle_speed_rad_s": 0.05,
+        "settle_duration_s": 0.15,
+        "turn_timeout_s": 8.0,
+        "release_duration_s": 0.6,
+        "retreat_distance_m": 0.15,
+        "retreat_duration_s": 1.2,
+        "hold_duration_s": 0.4,
+        "arm_speed_limit_rad_s": 1.2,
+    }
+
+    def _parameters(self):
+        supplied = self.metadata.get("knob_policy", {})
+        if not isinstance(supplied, dict):
+            raise ValueError("knob_policy must be an object")
+        unknown = set(supplied) - (set(self.DEFAULTS) | {"absolute_timeout_s"})
+        if unknown:
+            raise ValueError(f"unknown knob_policy parameters: {sorted(unknown)}")
+        options = {key: float(supplied.get(key, default)) for key, default in self.DEFAULTS.items()}
+        for key, value in options.items():
+            if not math.isfinite(value) or value <= 0:
+                raise ValueError(f"knob_policy.{key} must be finite and positive")
+        if options["gripper_close_command"] > 255:
+            raise ValueError("knob gripper_close_command must be at most 255")
+        if options["min_turn_speed_rad_s"] > options["max_turn_speed_rad_s"]:
+            raise ValueError("knob min_turn_speed_rad_s must not exceed max_turn_speed_rad_s")
+        if options["hold_duration_s"] < 0.4:
+            raise ValueError("knob hold_duration_s must be at least 0.4 seconds")
+        if "absolute_timeout_s" in supplied:
+            timeout = float(supplied["absolute_timeout_s"])
+            if not math.isfinite(timeout) or timeout <= 0:
+                raise ValueError("knob absolute_timeout_s must be finite and positive")
+            options["absolute_timeout_s"] = timeout
+        return options
+
+    def _segments(self):
+        # _ControlPolicy.reset provides the annotated world grasp frame and its
+        # native-home approach duration. Our action method owns the state machine.
+        self.options = self._parameters()
+        joint = self.model.joint(self.metadata["joint_name"]).id
+        if self.model.jnt_type[joint] != mujoco.mjtJoint.mjJNT_HINGE:
+            raise ValueError("knob policy requires a scalar hinge joint")
+        self._turn_joint = joint
+        self._turn_qadr = int(self.model.jnt_qposadr[joint])
+        self._turn_dof = int(self.model.jnt_dofadr[joint])
+        self.turn_target_range = np.asarray(self.metadata["target_range"], dtype=float)
+        self.turn_goal = resolve_knob_goal(
+            self.task.monitor.initial_q,
+            self.metadata.get("angle_degrees"),
+            self.turn_target_range,
+            self.model.jnt_range[joint] if self.model.jnt_limited[joint] else None,
+        )
+        self.turn_delta = self.turn_goal - float(self.task.monitor.initial_q)
+        # Tool +Z points into the grasp. Hinge signs remain the source signs;
+        # approach and withdrawal therefore work for either original hinge sign.
+        self.outward = -self.contact_rotation[:, 2].copy()
+        self.outward /= np.linalg.norm(self.outward)
+        self.pregrasp_position = self.contact_position + self.outward * self.options["pregrasp_distance_m"]
+        return [("approach", self.options["approach_duration_s"],
+                 self.pregrasp_position, self.contact_rotation, 0.0)]
+
+    def reset(self):
+        super().reset()
+        now = float(self.data.time)
+        self._phase_start = now
+        self._last_action_time = now
+        self._approach_stage = 0
+        self._stable_since = None
+        self.turn_settled = False
+        self.turn_settle_seconds = 0.0
+        self.planning_failure = None
+        self.grasp_evidence = None
+        self.release_evidence = None
+        self._done_gripper = 0.0
+        self._command_angle = float(self.data.qpos[self._turn_qadr])
+        self._reference_q = self._command_angle
+        self._maximum_command_lead = 0.0
+        self._last_arm_command = self.data.qpos[self.ik.qadr].copy()
+        self._last_arm_command_time = now
+        self._set_motion(self.start_position, self.start_rotation,
+                         self.pregrasp_position, self.contact_rotation,
+                         self.initial_approach_duration)
+        duration = (self.initial_approach_duration + self.options["ingress_duration_s"]
+                    + self.options["grasp_duration_s"] + self.options["turn_timeout_s"]
+                    + self.options["release_duration_s"] + self.options["retreat_duration_s"]
+                    + self.options["hold_duration_s"] + 0.5)
+        self.absolute_timeout_s = self.options.get("absolute_timeout_s", duration)
+        if self.config.task_horizon is not None:
+            horizon = math.ceil((self.absolute_timeout_s + 0.2) * 1000 / self.config.policy_dt_ms)
+            self.config.task_horizon = max(self.config.task_horizon, horizon)
+            self.task._task_horizon = self.config.task_horizon
+
+    def _tcp(self):
+        return (self.data.site_xpos[self.ik.site_id].copy(),
+                self.data.site_xmat[self.ik.site_id].reshape(3, 3).copy())
+
+    def _set_motion(self, start_p, start_r, end_p, end_r, duration):
+        self._motion_start_p, self._motion_start_r = start_p.copy(), start_r.copy()
+        self._motion_end_p, self._motion_end_r = end_p.copy(), end_r.copy()
+        self._motion_duration = float(duration)
+        self._motion_slerp = (None if np.array_equal(start_r, end_r) else
+                              Slerp([0, 1], Rotation.from_matrix([start_r, end_r])))
+
+    def _motion_pose(self, now):
+        fraction = np.clip((now - self._phase_start) / self._motion_duration, 0.0, 1.0)
+        fraction = fraction * fraction * (3 - 2 * fraction)
+        p = (1 - fraction) * self._motion_start_p + fraction * self._motion_end_p
+        r = (self._motion_end_r if self._motion_slerp is None else
+             self._motion_slerp(fraction).as_matrix())
+        return p, r
+
+    def _fail(self, reason, now):
+        failed_phase = self.phase
+        self._done_gripper = self.options["gripper_close_command"] if failed_phase in ("grasp", "turn") else 0.0
+        self.planning_failure = {
+            "reason": reason, "phase": failed_phase,
+            "elapsed_s": now - self.start_time,
+            "joint_position_rad": float(self.data.qpos[self._turn_qadr]),
+            "joint_velocity_rad_s": float(self.data.qvel[self._turn_dof]),
+            "goal_rad": self.turn_goal,
+        }
+        self.phase = "done"
+
+    def _begin_turn(self, now):
+        self._reference_p, self._reference_r = self._tcp()
+        self._reference_q = self._command_angle = float(self.data.qpos[self._turn_qadr])
+        self.turn_pivot = self.data.xanchor[self._turn_joint].copy()
+        self.axis = self.data.xaxis[self._turn_joint].copy()
+        self.grasp_evidence = {
+            "elapsed_s": now - self.start_time,
+            "joint_position_rad": self._reference_q,
+            "contact_now": bool(self.task.monitor.contact_now),
+            "tcp_position_m": self._reference_p.tolist(),
+            "tcp_error_from_annotation_m": float(np.linalg.norm(self._reference_p - self.contact_position)),
+        }
+        if not self.task.monitor.contact_now:
+            self._fail("no_force_bearing_target_contact_after_grasp", now)
+            return
+        self.phase, self._phase_start = "turn", now
+
+    def _turn_pose(self, now, step):
+        q = float(self.data.qpos[self._turn_qadr])
+        velocity = float(self.data.qvel[self._turn_dof])
+        error = self.turn_goal - q
+        options = self.options
+        stable = (self.task.monitor.triggered and self.task.monitor.contact_now
+                  and self.turn_target_range[0] <= q <= self.turn_target_range[1]
+                  and abs(error) <= math.radians(options["settle_angle_tolerance_deg"])
+                  and abs(velocity) <= options["settle_speed_rad_s"])
+        self._stable_since = (now if self._stable_since is None else self._stable_since) if stable else None
+        self.turn_settle_seconds = 0.0 if self._stable_since is None else now - self._stable_since
+        self.turn_settled = self.turn_settle_seconds + 1e-12 >= options["settle_duration_s"]
+        if self.turn_settled:
+            self._release_p, self._release_r = self._tcp()
+            self.release_evidence = {
+                "elapsed_s": now - self.start_time, "joint_position_rad": q,
+                "joint_velocity_rad_s": velocity, "angle_error_rad": error,
+                "settled_seconds": self.turn_settle_seconds,
+                "contact_now": bool(self.task.monitor.contact_now),
+            }
+            self.phase, self._phase_start = "release", now
+            return self._release_p, self._release_r
+        if now - self._phase_start >= options["turn_timeout_s"]:
+            self._fail("turn_timeout_before_contact_grounded_settle", now)
+            return self._tcp()
+        lead = np.clip(options["position_gain"] * error - options["velocity_gain_s"] * velocity,
+                       -options["lead_angle_rad"], options["lead_angle_rad"])
+        desired = q + lead
+        if self.model.jnt_limited[self._turn_joint]:
+            desired = float(np.clip(desired, *self.model.jnt_range[self._turn_joint]))
+        speed = max(options["min_turn_speed_rad_s"], options["max_turn_speed_rad_s"]
+                    * min(1.0, abs(error) / options["slowdown_distance_rad"]))
+        self._command_angle += float(np.clip(desired - self._command_angle, -speed * step, speed * step))
+        # Bound disagreement even if the object slips or is disturbed between
+        # policy samples; this never changes the physical target joint state.
+        self._command_angle = float(np.clip(self._command_angle,
+                                            q - options["lead_angle_rad"], q + options["lead_angle_rad"]))
+        if self.model.jnt_limited[self._turn_joint]:
+            self._command_angle = float(np.clip(self._command_angle, *self.model.jnt_range[self._turn_joint]))
+        self._maximum_command_lead = max(self._maximum_command_lead, abs(self._command_angle - q))
+        turn = Rotation.from_rotvec(self.axis * (self._command_angle - self._reference_q)).as_matrix()
+        return (self.turn_pivot + turn @ (self._reference_p - self.turn_pivot),
+                turn @ self._reference_r)
+
+    def get_action(self, observation):
+        now = float(self.data.time)
+        step = min(max(0.0, now - self._last_action_time), self.config.policy_dt_ms / 1000)
+        self._last_action_time = now
+        if self.phase != "done" and now - self.start_time >= self.absolute_timeout_s:
+            self._fail("absolute_policy_timeout", now)
+        if self.phase == "approach" and now - self._phase_start >= self._motion_duration:
+            p, r = self._tcp()
+            if self._approach_stage == 0:
+                self._approach_stage = 1
+                self._phase_start = now
+                self._set_motion(p, r, self.contact_position, self.contact_rotation,
+                                 self.options["ingress_duration_s"])
+            else:
+                self.phase, self._phase_start = "grasp", now
+        elif self.phase == "grasp" and now - self._phase_start >= self.options["grasp_duration_s"]:
+            self._begin_turn(now)
+        elif self.phase == "release" and now - self._phase_start >= self.options["release_duration_s"]:
+            p, r = self._tcp()
+            self.phase, self._phase_start = "retreat", now
+            self._set_motion(p, r, self._release_p + self.outward * self.options["retreat_distance_m"],
+                             self._release_r, self.options["retreat_duration_s"])
+        elif self.phase == "retreat" and now - self._phase_start >= self._motion_duration:
+            self.phase, self._phase_start = "hold", now
+        elif self.phase == "hold" and now - self._phase_start >= self.options["hold_duration_s"]:
+            self.phase, self._phase_start = "done", now
+        if self.phase in ("approach", "retreat"):
+            p, r = self._motion_pose(now)
+        elif self.phase in ("hold", "done"):
+            p, r = self._motion_end_p, self._motion_end_r
+        elif self.phase == "grasp":
+            p, r = self.contact_position, self.contact_rotation
+        elif self.phase == "turn":
+            p, r = self._turn_pose(now, step)
+        else:  # release holds the measured settled TCP, not the planned endpoint.
+            p, r = self._release_p, self._release_r
+        gripper = self.options["gripper_close_command"] if self.phase in ("grasp", "turn") else 0.0
+        if self.planning_failure is not None:
+            arm = self.data.qpos[self.ik.qadr].copy()
+            gripper = self._done_gripper
+        else:
+            arm = self.ik.solve(self.data, p, r)
+        if self.native_initial_state:
+            limit = self.options["arm_speed_limit_rad_s"] * max(0.0, now - self._last_arm_command_time)
+            arm = self._last_arm_command + np.clip(arm - self._last_arm_command, -limit, limit)
+        self._last_arm_command = arm.copy()
+        self._last_arm_command_time = now
+        action = {"arm": arm, "gripper": np.asarray([gripper])}
+        if self.phase == "done":
+            action["done"] = True
+        return action
+
+    def get_info(self):
+        return {
+            **super().get_info(), "turn_target_rad": self.turn_goal,
+            "turn_delta_rad": self.turn_delta,
+            "turn_settled": self.turn_settled,
+            "turn_settle_seconds": self.turn_settle_seconds,
+            "turn_command_rad": self._command_angle,
+            "maximum_command_lead_rad": self._maximum_command_lead,
+            "grasp_reference": self.grasp_evidence,
+            "turn_release": self.release_evidence,
+            "planning_failure": self.planning_failure,
+            "absolute_timeout_s": self.absolute_timeout_s,
+            "knob_policy_parameters": self.options,
+        }
