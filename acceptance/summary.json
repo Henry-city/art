@@ -69,7 +69,7 @@
           "received": 86,
           "acceptance": {
             "status": "partial",
-            "passed": 60,
+            "passed": 63,
             "failed": null,
             "pending": null
           }
