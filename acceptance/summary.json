@@ -1,8 +1,5 @@
 {
-  "schema_version": 2,
   "as_of": "2026-12-03",
-  "unit": "unique_whole_asset_or_scene",
-  "counting_basis": "first_received_unique_assets",
   "categories": [
     {
       "key": "push_pull",
@@ -37,102 +34,123 @@
       "label": "盖子"
     }
   ],
+  "counting_basis": "first_received_unique_assets",
   "days": [
     {
-      "receipt_date": "2026-12-01",
-      "production_date": null,
-      "received": 401,
-      "cumulative_unique": 401,
       "categories": [
         {
-          "category": "push_pull",
-          "received": 151,
           "acceptance": {
-            "status": "unregistered",
+            "failed": null,
             "passed": null,
-            "failed": null,
-            "pending": null
-          }
+            "pending": null,
+            "status": "unregistered"
+          },
+          "category": "push_pull",
+          "received": 151
         },
         {
-          "category": "button",
-          "received": 158,
           "acceptance": {
-            "status": "partial",
+            "failed": null,
             "passed": 1,
-            "failed": null,
-            "pending": null
-          }
+            "pending": null,
+            "status": "partial"
+          },
+          "category": "button",
+          "received": 158
         },
         {
-          "category": "knob",
-          "received": 86,
           "acceptance": {
-            "status": "partial",
+            "failed": null,
             "passed": 86,
-            "failed": null,
-            "pending": null
-          }
+            "pending": null,
+            "status": "partial"
+          },
+          "category": "knob",
+          "received": 86
         },
         {
-          "category": "button_knob",
-          "received": 6,
           "acceptance": {
-            "status": "partial",
-            "passed": 6,
             "failed": null,
-            "pending": null
-          }
+            "passed": 6,
+            "pending": null,
+            "status": "partial"
+          },
+          "category": "button_knob",
+          "received": 6
         }
-      ]
+      ],
+      "cumulative_unique": 401,
+      "production_date": null,
+      "receipt_date": "2026-12-01",
+      "received": 401
     },
     {
-      "receipt_date": "2026-12-02",
-      "production_date": null,
-      "received": 266,
-      "cumulative_unique": 667,
       "categories": [
         {
+          "acceptance": {
+            "failed": null,
+            "passed": null,
+            "pending": null,
+            "status": "unregistered"
+          },
           "category": "pour",
-          "received": 67,
-          "acceptance": {
-            "status": "unregistered",
-            "passed": null,
-            "failed": null,
-            "pending": null
-          }
+          "received": 67
         },
         {
+          "acceptance": {
+            "failed": null,
+            "passed": null,
+            "pending": null,
+            "status": "unregistered"
+          },
           "category": "shake",
-          "received": 67,
-          "acceptance": {
-            "status": "unregistered",
-            "passed": null,
-            "failed": null,
-            "pending": null
-          }
+          "received": 67
         },
         {
+          "acceptance": {
+            "failed": null,
+            "passed": null,
+            "pending": null,
+            "status": "unregistered"
+          },
           "category": "stir",
-          "received": 66,
-          "acceptance": {
-            "status": "unregistered",
-            "passed": null,
-            "failed": null,
-            "pending": null
-          }
+          "received": 66
         },
         {
-          "category": "lid",
-          "received": 66,
           "acceptance": {
-            "status": "unregistered",
-            "passed": null,
             "failed": null,
-            "pending": null
-          }
+            "passed": null,
+            "pending": null,
+            "status": "unregistered"
+          },
+          "category": "lid",
+          "received": 66
         }
-      ]
+      ],
+      "cumulative_unique": 667,
+      "production_date": null,
+      "receipt_date": "2026-12-02",
+      "received": 266
+    },
+    {
+      "categories": [
+        {
+          "acceptance": {
+            "failed": null,
+            "passed": null,
+            "pending": null,
+            "status": "unregistered"
+          },
+          "category": "push_pull",
+          "received": 20
+        }
+      ],
+      "cumulative_unique": 687,
+      "production_date": null,
+      "receipt_date": "2026-12-03",
+      "received": 20
     }
-  ]
+  ],
+  "schema_version": 2,
+  "unit": "unique_whole_asset_or_scene"
 }
