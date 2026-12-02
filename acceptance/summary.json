@@ -136,10 +136,10 @@
       "categories": [
         {
           "acceptance": {
-            "status": "partial",
-            "passed": 11,
             "failed": null,
-            "pending": null
+            "passed": 11,
+            "pending": null,
+            "status": "partial"
           },
           "category": "push_pull",
           "received": 20
