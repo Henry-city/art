@@ -14,64 +14,57 @@
 <header class="wrap">
   <p class="eyebrow">资产交付汇总</p>
   <h1>资产接收与验收</h1>
-  <p class="lead">按接收日期与类别查收交付，记录团队验收进度。数量以唯一整机或场景为单位，按钮和旋钮控件不另加计数。</p>
+  <p class="lead">按首次入库日期与类别查看已接收资产，记录团队验收进度。数量以去重后的唯一整机或场景为单位，按钮和旋钮控件不另加计数。</p>
   <p class="date-line">统计截至 <strong><time datetime="2026-12-02">2026-12-02</time></strong>（包含当日接收） · 生产日期未提供</p>
   <nav aria-label="站点导航"><a href="../index.html">资产展示</a><a href="../production.html">生产动态</a><a href="./summary.json">聚合 JSON</a></nav>
 </header>
 <main class="wrap" id="main">
   <dl class="metrics" aria-label="截至统计日期的主要数据">
-    <div><dt>累计唯一资产</dt><dd>667</dd><small>历日新增合计</small></div>
-    <div><dt>2026-12-02 接收</dt><dd>400</dd><small>含重复 134 个</small></div>
-    <div><dt>2026-12-02 新增</dt><dd>266</dd><small>计入累计唯一资产</small></div>
+    <div><dt>累计已接收</dt><dd>667</dd><small>去重后的唯一资产</small></div>
+    <div><dt>2026-12-02 已接收</dt><dd>266</dd><small>当日首次入库</small></div>
     <div><dt>团队验收</dt><dd class="text-value">未登记</dd><small>通过率暂不汇总</small></div>
   </dl>
   <p class="notice"><strong>验收登记说明：</strong>接收核对不等于团队验收通过。未登记表示没有可发布的团队验收记录，不能记为“0 通过”，暂不计算通过率。</p>
   <section class="panel" id="day-2026-12-02" aria-labelledby="title-2026-12-02">
   <div class="panel-head">
     <div class="day-title"><h2 id="title-2026-12-02"><time datetime="2026-12-02">2026-12-02</time></h2><span class="badge">接收日期</span></div>
-    <p>生产日期：未提供。团队验收按该日接收集合登记。</p>
-    <div class="day-summary"><span>接收 <strong>400</strong></span><span>新增 <strong>266</strong></span><span>重复 <strong>134</strong></span><span>累计唯一 <strong>667</strong></span></div>
+    <p>生产日期：未提供。团队验收按该日首次入库集合登记。</p>
+    <div class="day-summary"><span>已接收 <strong>266</strong></span><span>累计已接收 <strong>667</strong></span></div>
   </div>
   <div class="table-wrap" role="region" aria-label="2026-12-02 分类接收与验收表，可横向滚动" tabindex="0">
     <table>
-      <caption>按整机或场景计数；窄屏可横向滚动查看完整表格。</caption>
-      <thead><tr><th scope="col">类别</th><th scope="col">接收</th><th scope="col">新增</th><th scope="col">重复</th><th scope="col">团队验收</th><th scope="col">通过率</th></tr></thead>
-      <tbody><tr><th scope="row">推拉</th><td>67</td><td>0</td><td>67</td><td class="acceptance">未登记</td><td class="acceptance">—<span class="sr-only">，未登记，暂不计算</span></td></tr>
-<tr><th scope="row">纯按钮整机</th><td>34</td><td>0</td><td>34</td><td class="acceptance">未登记</td><td class="acceptance">—<span class="sr-only">，未登记，暂不计算</span></td></tr>
-<tr><th scope="row">纯旋钮整机</th><td>32</td><td>0</td><td>32</td><td class="acceptance">未登记</td><td class="acceptance">—<span class="sr-only">，未登记，暂不计算</span></td></tr>
-<tr><th scope="row">按钮与旋钮混合整机</th><td>1</td><td>0</td><td>1</td><td class="acceptance">未登记</td><td class="acceptance">—<span class="sr-only">，未登记，暂不计算</span></td></tr>
-<tr><th scope="row">倾倒</th><td>67</td><td>67</td><td>0</td><td class="acceptance">未登记</td><td class="acceptance">—<span class="sr-only">，未登记，暂不计算</span></td></tr>
-<tr><th scope="row">摇晃</th><td>67</td><td>67</td><td>0</td><td class="acceptance">未登记</td><td class="acceptance">—<span class="sr-only">，未登记，暂不计算</span></td></tr>
-<tr><th scope="row">搅拌</th><td>66</td><td>66</td><td>0</td><td class="acceptance">未登记</td><td class="acceptance">—<span class="sr-only">，未登记，暂不计算</span></td></tr>
-<tr><th scope="row">盖子</th><td>66</td><td>66</td><td>0</td><td class="acceptance">未登记</td><td class="acceptance">—<span class="sr-only">，未登记，暂不计算</span></td></tr></tbody>
-      <tfoot><tr><th scope="row">合计</th><td>400</td><td>266</td><td>134</td><td class="acceptance">全部未登记</td><td class="acceptance">—</td></tr></tfoot>
+      <caption>已接收为去重后当日首次入库数；未列类别当日新增为 0。</caption>
+      <thead><tr><th scope="col">类别</th><th scope="col">已接收</th><th scope="col">团队验收</th><th scope="col">通过率</th></tr></thead>
+      <tbody><tr><th scope="row">倾倒</th><td>67</td><td class="acceptance">未登记</td><td class="acceptance">—<span class="sr-only">，未登记，暂不计算</span></td></tr>
+<tr><th scope="row">摇晃</th><td>67</td><td class="acceptance">未登记</td><td class="acceptance">—<span class="sr-only">，未登记，暂不计算</span></td></tr>
+<tr><th scope="row">搅拌</th><td>66</td><td class="acceptance">未登记</td><td class="acceptance">—<span class="sr-only">，未登记，暂不计算</span></td></tr>
+<tr><th scope="row">盖子</th><td>66</td><td class="acceptance">未登记</td><td class="acceptance">—<span class="sr-only">，未登记，暂不计算</span></td></tr></tbody>
+      <tfoot><tr><th scope="row">合计</th><td>266</td><td class="acceptance">全部未登记</td><td class="acceptance">—</td></tr></tfoot>
     </table>
   </div>
-  <p class="panel-note">重复 134 个：推拉 67 个，控制整机 67 个。控制整机按历史账本分类为纯按钮 34、纯旋钮 32、混合 1；以上按整机计数。</p>
 </section>
 <section class="panel" id="day-2026-12-01" aria-labelledby="title-2026-12-01">
   <div class="panel-head">
     <div class="day-title"><h2 id="title-2026-12-01"><time datetime="2026-12-01">2026-12-01</time></h2><span class="badge">接收日期</span></div>
-    <p>生产日期：未提供。团队验收按该日接收集合登记。</p>
-    <div class="day-summary"><span>接收 <strong>401</strong></span><span>新增 <strong>401</strong></span><span>重复 <strong>0</strong></span><span>累计唯一 <strong>401</strong></span></div>
+    <p>生产日期：未提供。团队验收按该日首次入库集合登记。</p>
+    <div class="day-summary"><span>已接收 <strong>401</strong></span><span>累计已接收 <strong>401</strong></span></div>
   </div>
   <div class="table-wrap" role="region" aria-label="2026-12-01 分类接收与验收表，可横向滚动" tabindex="0">
     <table>
-      <caption>按整机或场景计数；窄屏可横向滚动查看完整表格。</caption>
-      <thead><tr><th scope="col">类别</th><th scope="col">接收</th><th scope="col">新增</th><th scope="col">重复</th><th scope="col">团队验收</th><th scope="col">通过率</th></tr></thead>
-      <tbody><tr><th scope="row">推拉</th><td>151</td><td>151</td><td>0</td><td class="acceptance">未登记</td><td class="acceptance">—<span class="sr-only">，未登记，暂不计算</span></td></tr>
-<tr><th scope="row">纯按钮整机</th><td>158</td><td>158</td><td>0</td><td class="acceptance">未登记</td><td class="acceptance">—<span class="sr-only">，未登记，暂不计算</span></td></tr>
-<tr><th scope="row">纯旋钮整机</th><td>86</td><td>86</td><td>0</td><td class="acceptance">未登记</td><td class="acceptance">—<span class="sr-only">，未登记，暂不计算</span></td></tr>
-<tr><th scope="row">按钮与旋钮混合整机</th><td>6</td><td>6</td><td>0</td><td class="acceptance">未登记</td><td class="acceptance">—<span class="sr-only">，未登记，暂不计算</span></td></tr></tbody>
-      <tfoot><tr><th scope="row">合计</th><td>401</td><td>401</td><td>0</td><td class="acceptance">全部未登记</td><td class="acceptance">—</td></tr></tfoot>
+      <caption>已接收为去重后当日首次入库数；未列类别当日新增为 0。</caption>
+      <thead><tr><th scope="col">类别</th><th scope="col">已接收</th><th scope="col">团队验收</th><th scope="col">通过率</th></tr></thead>
+      <tbody><tr><th scope="row">推拉</th><td>151</td><td class="acceptance">未登记</td><td class="acceptance">—<span class="sr-only">，未登记，暂不计算</span></td></tr>
+<tr><th scope="row">纯按钮整机</th><td>158</td><td class="acceptance">未登记</td><td class="acceptance">—<span class="sr-only">，未登记，暂不计算</span></td></tr>
+<tr><th scope="row">纯旋钮整机</th><td>86</td><td class="acceptance">未登记</td><td class="acceptance">—<span class="sr-only">，未登记，暂不计算</span></td></tr>
+<tr><th scope="row">按钮与旋钮混合整机</th><td>6</td><td class="acceptance">未登记</td><td class="acceptance">—<span class="sr-only">，未登记，暂不计算</span></td></tr></tbody>
+      <tfoot><tr><th scope="row">合计</th><td>401</td><td class="acceptance">全部未登记</td><td class="acceptance">—</td></tr></tfoot>
     </table>
   </div>
-  <p class="panel-note">本页首日接收作为累计基线；新增指相对本页此前接收记录新增的唯一资产。</p>
 </section>
   <section class="panel" id="cumulative" aria-labelledby="cumulative-title">
-    <div class="panel-head"><h2 id="cumulative-title">累计分类</h2><p>截至 2026-12-02，重复交付不增加累计唯一资产数。</p></div>
+    <div class="panel-head"><h2 id="cumulative-title">累计已接收分类</h2><p>截至 2026-12-02，每个唯一资产只计入一次。</p></div>
     <div class="table-wrap" role="region" aria-label="累计分类表" tabindex="0">
-      <table class="cumulative-table"><caption>累计唯一资产按各日新增合计。</caption><thead><tr><th scope="col">类别</th><th scope="col">累计唯一资产</th></tr></thead><tbody><tr><th scope="row">推拉</th><td>151</td></tr>
+      <table class="cumulative-table"><caption>累计数量为各日首次入库数之和。</caption><thead><tr><th scope="col">类别</th><th scope="col">累计已接收</th></tr></thead><tbody><tr><th scope="row">推拉</th><td>151</td></tr>
 <tr><th scope="row">纯按钮整机</th><td>158</td></tr>
 <tr><th scope="row">纯旋钮整机</th><td>86</td></tr>
 <tr><th scope="row">按钮与旋钮混合整机</th><td>6</td></tr>
@@ -80,15 +73,14 @@
 <tr><th scope="row">搅拌</th><td>66</td></tr>
 <tr><th scope="row">盖子</th><td>66</td></tr></tbody><tfoot><tr><th scope="row">合计</th><td>667</td></tr></tfoot></table>
     </div>
-    <p class="panel-note">401 个首日接收 + 266 个后续新增 = 667 个累计唯一资产。</p>
   </section>
   <section class="panel prose" id="definitions" aria-labelledby="definitions-title">
     <h2 id="definitions-title">统计口径</h2>
     <ul>
-      <li><strong>接收日期</strong>是交付接收记录的日期，不代表资产生产日期。生产日期单独记录，未提供时明确标注。</li>
-      <li><strong>新增与重复</strong>相对于此前接收的唯一资产判断；重复资产保留在当日接收数中，累计唯一数只增加新增资产。</li>
-      <li><strong>整机分类</strong>中，纯按钮、纯旋钮与混合整机互斥；混合整机只计一次。重复控制整机的分类已按历史整机账本核对。</li>
-      <li><strong>团队验收</strong>按每个接收日、每个类别登记。重复资产可出现在不同接收日中，不能把各日验收通过数直接相加当作累计唯一个数。源方质量声明不代替团队验收。</li>
+      <li><strong>已接收</strong>是去重后当日首次入库的唯一资产数。已入库资产再次交付不增加当日或累计接收数，也不进入验收分母。</li>
+      <li><strong>接收日期</strong>是唯一资产首次入库的日期，不代表资产生产日期。生产日期单独记录，未提供时明确标注。</li>
+      <li><strong>整机分类</strong>中，纯按钮、纯旋钮与混合整机互斥；混合整机只计一次。</li>
+      <li><strong>团队验收</strong>按首次入库日期、类别登记，通过率为该行通过数除以唯一入库数。未登记的数值保持未知；源方质量声明不代替团队验收。</li>
     </ul>
   </section>
 </main>
