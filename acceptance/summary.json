@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "as_of": "2026-12-02",
+  "as_of": "2026-12-03",
   "unit": "unique_whole_asset_or_scene",
   "counting_basis": "first_received_unique_assets",
   "categories": [
@@ -58,8 +58,8 @@
           "category": "button",
           "received": 158,
           "acceptance": {
-            "status": "unregistered",
-            "passed": null,
+            "status": "partial",
+            "passed": 1,
             "failed": null,
             "pending": null
           }
@@ -68,8 +68,8 @@
           "category": "knob",
           "received": 86,
           "acceptance": {
-            "status": "unregistered",
-            "passed": null,
+            "status": "partial",
+            "passed": 1,
             "failed": null,
             "pending": null
           }

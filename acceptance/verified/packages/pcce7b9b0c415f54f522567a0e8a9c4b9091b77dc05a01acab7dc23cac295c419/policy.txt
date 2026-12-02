@@ -1,0 +1,368 @@
+"""Exact execution excerpt for the recorded ButtonPressPolicy episode.
+Includes its CPU IK and shared segment executor. Import with the original
+MolmoSpaces runtime. Original source is molmo_spaces/policy/solvers/
+object_manipulation/control_policy.py.
+Original file SHA256 f70f726fd7e6ebe43c789fb9346764e9c2e7b81b277e642527d3b7563ea2fb60.
+"""
+
+import mujoco
+
+
+import numpy as np
+
+
+from scipy.spatial.transform import Rotation, Slerp
+
+
+from molmo_spaces.policy.base_policy import PlannerPolicy
+
+
+def lever_hinge_command_range(model, joint, metadata, required_range=None):
+    """Leave room at a hard stop while staying within the requested travel."""
+    low, high = model.jnt_range[joint]
+    margin = float(metadata.get("lever_limit_inset_rad", np.deg2rad(3)))
+    if not np.isfinite(margin) or margin < 0:
+        raise ValueError("lever_limit_inset_rad must be finite and nonnegative")
+    margin = min(margin, (high - low) / 4)
+    if required_range is None:
+        return low + margin, high - margin
+    target_low, target_high = np.clip(required_range, low, high)
+    if target_high == target_low:
+        tolerance = float(metadata.get("position_tolerance", 0.0))
+        target_low, target_high = target_low - tolerance, target_high + tolerance
+    lower_inset = min(margin, 0.75 * max(0.0, target_high - low))
+    upper_inset = min(margin, 0.75 * max(0.0, high - target_low))
+    return max(target_low, low + lower_inset), min(target_high, high - upper_inset)
+
+
+class MuJoCoPoseIK:
+    """在独立 MjData 上求七轴 IK，复用现有 Franka 位置控制器。"""
+
+    def __init__(self, model, namespace="robot_0/"):
+        self.model = model
+        self.data = mujoco.MjData(model)
+        joints = [model.joint(f"{namespace}fr3_joint{i}").id for i in range(1, 8)]
+        self.qadr = model.jnt_qposadr[joints]
+        self.dofs = model.jnt_dofadr[joints]
+        self.limits = model.jnt_range[joints]
+        self.site_id = model.site(f"{namespace}gripper/grasp_site").id
+        self.jp = np.zeros((3, model.nv))
+        self.jr = np.zeros((3, model.nv))
+        self.position_error = self.rotation_error = np.inf
+        self.joint_margin = self.wrist_margin = 0.0
+        # A solved hold pose is a joint-position command, independent of arm
+        # tracking error. Only non-arm joints above the TCP can invalidate it.
+        context_qadr = []
+        body = int(model.site_bodyid[self.site_id])
+        while body:
+            first = int(model.body_jntadr[body])
+            for joint in range(first, first + int(model.body_jntnum[body])):
+                address = int(model.jnt_qposadr[joint])
+                if address not in self.qadr:
+                    width = {mujoco.mjtJoint.mjJNT_FREE: 7,
+                             mujoco.mjtJoint.mjJNT_BALL: 4}.get(model.jnt_type[joint], 1)
+                    context_qadr.extend(range(address, address + width))
+            body = int(model.body_parentid[body])
+        self.context_qadr = np.asarray(context_qadr, dtype=int)
+        self.clear_cache()
+
+    def clear_cache(self):
+        """Discard the single previous solution at an episode boundary."""
+        self._last_solution = None
+        self.solve_count = self.reuse_count = self.iteration_count = 0
+
+    def _errors(self, position, rotation):
+        mujoco.mj_kinematics(self.model, self.data)
+        mujoco.mj_comPos(self.model, self.data)
+        current_r = self.data.site_xmat[self.site_id].reshape(3, 3)
+        ep = position - self.data.site_xpos[self.site_id]
+        er = Rotation.from_matrix(rotation @ current_r.T).as_rotvec()
+        self.position_error, self.rotation_error = np.linalg.norm(ep), np.linalg.norm(er)
+        return ep, er
+
+    def solve(self, data, position, rotation, iterations=30):
+        position, rotation = np.asarray(position), np.asarray(rotation)
+        previous = self._last_solution
+        if previous is not None and all(np.array_equal(old, new) for old, new in zip(
+            previous[:5],
+            (position, rotation, data.qpos[self.context_qadr], data.mocap_pos, data.mocap_quat),
+        )):
+            self.reuse_count += 1
+            return previous[5].copy()
+        self.solve_count += 1
+        self.data.qpos[:] = data.qpos
+        self.data.mocap_pos[:] = data.mocap_pos
+        self.data.mocap_quat[:] = data.mocap_quat
+        updated = True
+        for _ in range(iterations):
+            # 不调用真实环境 mj_step，也不改真实 qpos；IK 只需要运动学。
+            self.iteration_count += 1
+            ep, er = self._errors(position, rotation)
+            updated = False
+            if self.position_error < 0.00015 and self.rotation_error < 0.002:
+                break
+            mujoco.mj_jacSite(self.model, self.data, self.jp, self.jr, self.site_id)
+            jac = np.vstack((self.jp[:, self.dofs], 0.35 * self.jr[:, self.dofs]))
+            error = np.concatenate((ep, 0.35 * er))
+            dq = jac.T @ np.linalg.solve(jac @ jac.T + 0.0001 * np.eye(6), error)
+            dq *= min(1.0, 0.15 / max(np.linalg.norm(dq), 1e-9))
+            self.data.qpos[self.qadr] = np.clip(
+                self.data.qpos[self.qadr] + dq,
+                self.limits[:, 0] + 0.005,
+                self.limits[:, 1] - 0.005,
+            )
+            updated = True
+        arm = self.data.qpos[self.qadr].copy()
+        # The last iteration can update qpos; report the returned solution's
+        # residual, rather than the residual immediately before that update.
+        if updated:
+            self._errors(position, rotation)
+        margins = np.minimum(arm - self.limits[:, 0], self.limits[:, 1] - arm)
+        self.joint_margin = float(np.min(margins))
+        self.wrist_margin = float(np.min(margins[-3:]))
+        self._last_solution = None
+        if self.position_error < 0.00015 and self.rotation_error < 0.002:
+            self._last_solution = tuple(value.copy() for value in (
+                position, rotation, data.qpos[self.context_qadr],
+                data.mocap_pos, data.mocap_quat, arm,
+            ))
+        return arm
+
+
+class _ControlPolicy(PlannerPolicy):
+    def __init__(self, config, task):
+        super().__init__(config, task)
+        self.model = task.env.current_model
+        self.data = task.env.current_data
+        self.metadata = config.task_config.metadata
+        chain = getattr(task,"lever_compact_chain",None)
+        self.ik = (chain.solver(self.model) if chain is not None else
+                   MuJoCoPoseIK(self.model, config.robot_config.robot_namespace))
+        self.phase = "approach"
+        self._retry_count = 0
+        self.native_initial_state = False
+
+    @property
+    def planners(self):
+        return {"cpu_pose_ik": self.ik}
+
+    @property
+    def retry_count(self):
+        return self._retry_count
+
+    def get_phase(self):
+        return self.phase
+
+    def get_all_phases(self):
+        return {name: i for i, name in enumerate(
+            ("approach", "grasp", "press", "hold", "turn", "release", "retreat", "done", "shift")
+        )}
+
+    def reset(self):
+        self.ik.clear_cache()
+        self.start_time = float(self.data.time)
+        self.phase = "approach"
+        self.start_position = self.data.site_xpos[self.ik.site_id].copy()
+        self.start_rotation = self.data.site_xmat[self.ik.site_id].reshape(3, 3).copy()
+        site_name = self.metadata.get("press_site", self.metadata.get("grasp_site"))
+        site = self.model.site(site_name).id
+        self.contact_position = self.data.site_xpos[site].copy()
+        self.contact_rotation = self.data.site_xmat[site].reshape(3, 3).copy()
+        joint = self.model.joint(self.metadata["joint_name"]).id
+        self.axis = self.data.xaxis[joint].copy()
+        tool_yaw = self.metadata.get("tool_yaw_offset_rad")
+        if tool_yaw is None and self.metadata["control_type"] == "lever" and (
+            self.model.jnt_type[joint] == mujoco.mjtJoint.mjJNT_HINGE
+        ):
+            # Closing along the hinge keeps the fingers out of the lever's
+            # swept arc, especially for downward strokes above a worktop.
+            tool_yaw = np.arctan2(-np.dot(self.axis, self.contact_rotation[:, 0]),
+                                 np.dot(self.axis, self.contact_rotation[:, 1]))
+            if tool_yaw > np.pi / 2:
+                tool_yaw -= np.pi
+            elif tool_yaw < -np.pi / 2:
+                tool_yaw += np.pi
+            grip_size = self.metadata.get("collision_envelope", {}).get("grip_size_xyz_m")
+            if grip_size is not None:
+                span = np.dot(np.abs(self.metadata["joint_axis"]), grip_size)
+                if span > .07:
+                    # Wide T handles use the annotated narrow pinch faces.
+                    tool_yaw = 0.0
+        self.tool_yaw = float(tool_yaw or 0.0)
+        self.contact_rotation = self.contact_rotation @ Rotation.from_euler(
+            "z", self.tool_yaw
+        ).as_matrix()
+        pitch = self.metadata.get("lever_grasp_pitch_rad", 0.)
+        if pitch:
+            self.contact_rotation = self.contact_rotation @ Rotation.from_euler("y", pitch).as_matrix()
+        grasp_reference = self.metadata.get("lever_demonstrated_grasp")
+        if grasp_reference:
+            frame = self.data.site_xmat[site].reshape(3,3)
+            offset = np.asarray(grasp_reference["tcp_local_contact_m"])
+            self.contact_position += frame @ (offset*min(1.,.045/max(np.linalg.norm(offset),1.e-9)))
+            self.contact_rotation = frame @ Rotation.from_quat(grasp_reference["tcp_local_contact_xyzw"]).as_matrix()
+        self.grasp_side_flipped = False
+        if self.metadata.get("grasp_flip_toward_base", False):
+            # A thin valve lever can be pinched from either side while keeping
+            # the same closing axis. Choose the side facing the sampled base;
+            # this changes the grasp, never the original placement sample.
+            base = self.model.body(self.config.robot_config.robot_namespace + "base").id
+            toward_base = self.data.xpos[base] - self.contact_position
+            if np.dot(toward_base, -self.contact_rotation[:, 2]) < 0:
+                self.contact_rotation = self.contact_rotation @ Rotation.from_euler("y", np.pi).as_matrix()
+                self.grasp_side_flipped = True
+        if self.metadata["control_type"] == "button":
+            self.approach_axis = self.axis
+        else:
+            self.approach_axis = -self.axis
+        segments = self._segments()
+        if self.native_initial_state:
+            phase, duration, end_p, end_r, gripper = segments[0]
+            distance = np.linalg.norm(end_p - self.start_position)
+            angle = np.linalg.norm(Rotation.from_matrix(end_r @ self.start_rotation.T).as_rotvec())
+            # Smoothstep peaks at 1.5 times its mean speed. The native home
+            # can be much farther away than the legacy pregrasp initializer.
+            duration = max(duration, 1.5 * distance / 0.20, 1.5 * angle / 0.80)
+            segments[0] = (phase, duration, end_p, end_r, gripper)
+            self._last_arm_command = self.data.qpos[self.ik.qadr].copy()
+            self._last_arm_command_time = float(self.data.time)
+        self.initial_approach_duration = float(segments[0][1])
+        self._set_segments(segments)
+
+    def _set_segments(self, segments):
+        self.segments = segments
+        start_r = self.start_rotation
+        self._segment_rotations = []
+        for _, _, _, end_r, _ in segments:
+            self._segment_rotations.append(
+                None if np.array_equal(start_r, end_r) else
+                Slerp([0, 1], Rotation.from_matrix([start_r, end_r]))
+            )
+            start_r = end_r
+
+    def _segments(self):
+        raise NotImplementedError
+
+    def _refine_target_pose(self, position, rotation):
+        return position, rotation
+
+    def _arm_target(self, index, elapsed, position, rotation):
+        return self.ik.solve(self.data, position, rotation)
+
+    def _turn_amount(self, index):
+        return self.turn_delta
+
+    def _turn_position(self, start_position, turn, progress):
+        return self.turn_pivot + turn @ (start_position - self.turn_pivot)
+
+    def _segment_progress(self, phase, fraction):
+        return fraction * fraction * (3 - 2 * fraction)
+
+    def get_action(self, observation):
+        elapsed = float(self.data.time) - self.start_time
+        start_p, start_r = self.start_position, self.start_rotation
+        gripper = 0.0
+        for index, (phase, duration, end_p, end_r, gripper) in enumerate(self.segments):
+            if elapsed <= duration:
+                self.phase = phase
+                s = self._segment_progress(phase, np.clip(elapsed / duration, 0.0, 1.0))
+                position = end_p if np.array_equal(start_p, end_p) else (1 - s) * start_p + s * end_p
+                interpolate = self._segment_rotations[index]
+                rotation = end_r if interpolate is None else interpolate(s).as_matrix()
+                if phase == "turn":
+                    turn = Rotation.from_rotvec(self.axis * self._turn_amount(index) * s).as_matrix()
+                    position = self._turn_position(start_p, turn, s)
+                    rotation = turn @ start_r
+                break
+            elapsed -= duration
+            start_p, start_r = end_p, end_r
+        else:
+            self.phase = "done"
+            index = len(self.segments)
+            position, rotation = start_p, start_r
+        if self.phase == "approach" and getattr(self, "handle_approach", None) is not None:
+            position, rotation = self.handle_approach.sample(float(self.data.time) - self.start_time)
+        position, rotation = self._refine_target_pose(position, rotation)
+        clearance = getattr(self, "lever_clearance_ik", None)
+        arm = (clearance.command(position, rotation) if clearance is not None
+               else self._arm_target(index, elapsed, position, rotation))
+        if self.native_initial_state:
+            now = float(self.data.time)
+            limit = 1.2 * max(0.0, now - self._last_arm_command_time)
+            arm = self._last_arm_command + np.clip(arm - self._last_arm_command, -limit, limit)
+            self._last_arm_command = arm.copy()
+            self._last_arm_command_time = now
+        action = {"arm": arm, "gripper": np.asarray([gripper])}
+        if self.phase == "done":
+            action["done"] = True
+        return action
+
+    def get_info(self):
+        solved = self.ik.solve_count > 0
+        return {"control_policy": type(self).__name__, "phase": self.phase,
+                "done": self.phase == "done",
+                "native_initial_state": self.native_initial_state,
+                "tool_yaw_offset_rad": self.tool_yaw,
+                "grasp_side_flipped": self.grasp_side_flipped,
+                "initial_approach_duration_s": self.initial_approach_duration,
+                "ik_position_error_m": float(self.ik.position_error) if solved else None,
+                "ik_rotation_error_rad": float(self.ik.rotation_error) if solved else None,
+                "ik_joint_margin_rad": self.ik.joint_margin,
+                "ik_wrist_margin_rad": self.ik.wrist_margin,
+                "ik_solve_count": self.ik.solve_count,
+                "ik_reuse_count": self.ik.reuse_count,
+                "ik_iteration_count": self.ik.iteration_count}
+
+
+class ButtonPressPolicy(_ControlPolicy):
+    """闭合夹爪接近按面，压过机械触发行程，再释放和撤离。"""
+
+    def _segments(self):
+        p, r, axis = self.contact_position, self.contact_rotation, self.approach_axis
+        pre = p - axis * 0.07
+        depth = float(self.metadata["joint_range"][1]) + 0.001
+        pressed = p + axis * depth
+        retreat = p - axis * 0.13
+        return [
+            ("approach", 1.0, pre, r, 255.0),
+            ("press", 1.6, pressed, r, 255.0),
+            ("hold", 0.4, pressed, r, 255.0),
+            ("retreat", 1.2, retreat, r, 255.0),
+            ("release", 0.4, retreat, r, 255.0),
+        ]
+
+    def reset(self):
+        super().reset()
+        self.releasing = False
+        self.tip_calibrated = False
+
+    def get_action(self, observation):
+        if not self.tip_calibrated and float(self.data.time) - self.start_time >= self.initial_approach_duration:
+            self.tip_calibrated = True
+            tcp = self.data.site_xpos[self.ik.site_id]
+            offsets = []
+            prefix = self.config.robot_config.robot_namespace
+            for name in ("left_pad2", "right_pad2"):
+                gid = self.model.geom(prefix + "gripper/" + name).id
+                rotation = self.data.geom_xmat[gid].reshape(3, 3)
+                support = np.sum(np.abs(rotation.T @ self.approach_axis) * self.model.geom_size[gid])
+                offsets.append(np.dot(self.data.geom_xpos[gid] - tcp, self.approach_axis) + support)
+            self.tip_offset = float(max(offsets))
+            depth = float(self.metadata["joint_range"][1]) - self.tip_offset + 0.0003
+            pressed = self.contact_position + self.approach_axis * depth
+            self._set_segments([(phase, duration, pressed if phase in ("press", "hold") else p, r, grip)
+                                for phase, duration, p, r, grip in self.segments])
+        # 一旦真实按压已经触发就停止推进；释放动作从实测 TCP 位姿开始。
+        if self.task.monitor.triggered and not self.releasing:
+            self.releasing = True
+            self.start_time = float(self.data.time)
+            self.start_position = self.data.site_xpos[self.ik.site_id].copy()
+            self.start_rotation = self.data.site_xmat[self.ik.site_id].reshape(3, 3).copy()
+            retreat = self.contact_position - self.approach_axis * 0.13
+            self._set_segments([
+                ("release", 0.1, self.start_position, self.start_rotation, 255.0),
+                ("retreat", 1.2, retreat, self.start_rotation, 255.0),
+                ("hold", 0.3, retreat, self.start_rotation, 255.0),
+            ])
+        return super().get_action(observation)
+

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="查看已发布的团队验收资产、对应策略、检查标准与双视角视频。">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self' blob:; img-src 'self' blob: data:; media-src 'self' blob:; worker-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <title>已验收资产 · 资产接收与验收</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#main">跳到主要内容</a>
+<header class="wrap">
+  <p class="eyebrow">资产交付汇总</p>
+  <h1>已验收资产</h1>
+  <p class="lead">按验收包查看资产、对应 policy 与检查标准，核对肩部、腕部两个视角的视频，并交互查看 3D 模型。</p>
+  <p class="date-line" id="updated">正在读取已发布目录…</p>
+  <nav aria-label="站点导航"><a href="../../index.html">资产展示</a><a href="../../production.html">生产动态</a><a href="../">接收验收汇总</a><a href="./" aria-current="page">已验收资产</a></nav>
+</header>
+<main class="wrap" id="main" tabindex="-1">
+  <dl class="metrics" aria-label="已发布目录摘要">
+    <div><dt>验收包</dt><dd id="package-count">—</dd><small>已发布的验收集合</small></div>
+    <div><dt>资产条目</dt><dd id="asset-count">—</dd><small>各包目录条目合计</small></div>
+    <div><dt>查看方式</dt><dd class="text-value">按需加载</dd><small>展开包后读取资产清单</small></div>
+  </dl>
+  <div class="notice"><strong>范围说明：</strong>本页只展示已授权发布的验收条目。接收数量与团队验收通过数量分别登记；这里的空目录不表示已接收资产为零。</div>
+  <section class="panel directory" aria-labelledby="directory-title">
+    <div class="panel-head"><h2 id="directory-title">验收包目录</h2><p>展开一个包查看资产。视频和模型在点击加载后才下载。</p></div>
+    <div id="catalog-status" class="empty-state" role="status" aria-live="polite">正在读取目录…</div>
+    <div id="packages"></div>
+  </section>
+  <noscript><p class="notice">需要启用 JavaScript 才能按需查看资产。可直接读取同源 <a href="./catalog.json">已发布目录 JSON</a>。</p></noscript>
+</main>
+<footer class="wrap"><p>资产与 policy 的链接一一对应；检查标准以各条目所链接的文档为准。</p></footer>
+</body>
+</html>

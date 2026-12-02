@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="截至 2026-12-02 的资产接收与团队验收分类汇总。只展示汇总数量，区分接收日期与生产日期。">
+  <meta name="description" content="截至 2026-12-03 的资产接收与团队验收分类汇总。只展示汇总数量，区分接收日期与生产日期。">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
-  <title>资产接收与验收 · 截至 2026-12-02</title>
+  <title>资产接收与验收 · 截至 2026-12-03</title>
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
@@ -15,29 +15,29 @@
   <p class="eyebrow">资产交付汇总</p>
   <h1>资产接收与验收</h1>
   <p class="lead">按首次入库日期与类别查看已接收资产，记录团队验收进度。数量以去重后的唯一整机或场景为单位，按钮和旋钮控件不另加计数。</p>
-  <p class="date-line">统计截至 <strong><time datetime="2026-12-02">2026-12-02</time></strong>（包含当日接收） · 生产日期未提供</p>
-  <nav aria-label="站点导航"><a href="../index.html">资产展示</a><a href="../production.html">生产动态</a><a href="./summary.json">聚合 JSON</a></nav>
+  <p class="date-line">统计截至 <strong><time datetime="2026-12-03">2026-12-03</time></strong>（包含当日接收） · 生产日期未提供</p>
+  <nav aria-label="站点导航"><a href="../index.html">资产展示</a><a href="../production.html">生产动态</a><a href="./verified/">验收展示</a><a href="./summary.json">聚合 JSON</a></nav>
 </header>
 <main class="wrap" id="main">
   <dl class="metrics" aria-label="截至统计日期的主要数据">
     <div><dt>累计已接收</dt><dd>667</dd><small>去重后的唯一资产</small></div>
     <div><dt>2026-12-02 已接收</dt><dd>266</dd><small>当日首次入库</small></div>
-    <div><dt>团队验收</dt><dd class="text-value">未登记</dd><small>通过率暂不汇总</small></div>
+    <div><dt>累计已确认通过</dt><dd>2</dd><small>仅含已确认数 · 其余状态未知</small></div>
   </dl>
   <section class="panel" id="cumulative" aria-labelledby="cumulative-title">
-    <div class="panel-head"><h2 id="cumulative-title">累计已接收分类</h2><p>截至 2026-12-02，每个唯一资产只计入一次。</p></div>
+    <div class="panel-head"><h2 id="cumulative-title">累计已接收分类</h2><p>截至 2026-12-03，每个唯一资产只计入一次。</p></div>
     <div class="table-wrap" role="region" aria-label="累计分类表" tabindex="0">
-      <table class="cumulative-table"><caption>累计数量为各日首次入库数之和。</caption><thead><tr><th scope="col">类别</th><th scope="col">累计已接收</th></tr></thead><tbody><tr><th scope="row">推拉</th><td>151</td></tr>
-<tr><th scope="row">纯按钮整机</th><td>158</td></tr>
-<tr><th scope="row">纯旋钮整机</th><td>86</td></tr>
-<tr><th scope="row">按钮与旋钮混合整机</th><td>6</td></tr>
-<tr><th scope="row">倾倒</th><td>67</td></tr>
-<tr><th scope="row">摇晃</th><td>67</td></tr>
-<tr><th scope="row">搅拌</th><td>66</td></tr>
-<tr><th scope="row">盖子</th><td>66</td></tr></tbody><tfoot><tr><th scope="row">合计</th><td>667</td></tr></tfoot></table>
+      <table class="cumulative-table"><caption>累计已接收为各日首次入库数之和；累计已确认通过只累加已提供的通过数，含未知状态时不代表最终通过总数。</caption><thead><tr><th scope="col">类别</th><th scope="col">累计已接收</th><th scope="col">累计已确认通过</th><th scope="col">验收状态</th></tr></thead><tbody><tr><th scope="row">推拉</th><td>151</td><td class="acceptance">—</td><td class="acceptance">未登记</td></tr>
+<tr><th scope="row">纯按钮整机</th><td>158</td><td class="acceptance">1</td><td class="acceptance">仅含已确认数 · 其余状态未知</td></tr>
+<tr><th scope="row">纯旋钮整机</th><td>86</td><td class="acceptance">1</td><td class="acceptance">仅含已确认数 · 其余状态未知</td></tr>
+<tr><th scope="row">按钮与旋钮混合整机</th><td>6</td><td class="acceptance">—</td><td class="acceptance">未登记</td></tr>
+<tr><th scope="row">倾倒</th><td>67</td><td class="acceptance">—</td><td class="acceptance">未登记</td></tr>
+<tr><th scope="row">摇晃</th><td>67</td><td class="acceptance">—</td><td class="acceptance">未登记</td></tr>
+<tr><th scope="row">搅拌</th><td>66</td><td class="acceptance">—</td><td class="acceptance">未登记</td></tr>
+<tr><th scope="row">盖子</th><td>66</td><td class="acceptance">—</td><td class="acceptance">未登记</td></tr></tbody><tfoot><tr><th scope="row">合计</th><td>667</td><td class="acceptance">2</td><td class="acceptance">仅含已确认数 · 其余状态未知</td></tr></tfoot></table>
     </div>
   </section>
-  <p class="notice"><strong>验收登记说明：</strong>接收核对不等于团队验收通过。未登记表示没有可发布的团队验收记录，不能记为“0 通过”，暂不计算通过率。</p>
+  <p class="notice"><strong>验收登记说明：</strong>接收核对不等于团队验收通过。未登记表示没有可发布的团队验收记录，不能记为“0 通过”，暂不计算通过率。部分登记只展示已确认通过数，其余状态保持未知；已确认占比是最终通过率的下限。</p>
   <section class="panel" id="day-2026-12-02" aria-labelledby="title-2026-12-02">
   <div class="panel-head">
     <div class="day-title"><h2 id="title-2026-12-02"><time datetime="2026-12-02">2026-12-02</time></h2><span class="badge">接收日期</span></div>
@@ -47,12 +47,12 @@
   <div class="table-wrap" role="region" aria-label="2026-12-02 分类接收与验收表，可横向滚动" tabindex="0">
     <table>
       <caption>已接收为去重后当日首次入库数；未列类别当日新增为 0。</caption>
-      <thead><tr><th scope="col">类别</th><th scope="col">已接收</th><th scope="col">团队验收</th><th scope="col">通过率</th></tr></thead>
+      <thead><tr><th scope="col">类别</th><th scope="col">已接收</th><th scope="col">团队验收</th><th scope="col">通过率 / 已确认占比</th></tr></thead>
       <tbody><tr><th scope="row">倾倒</th><td>67</td><td class="acceptance">未登记</td><td class="acceptance">—<span class="sr-only">，未登记，暂不计算</span></td></tr>
 <tr><th scope="row">摇晃</th><td>67</td><td class="acceptance">未登记</td><td class="acceptance">—<span class="sr-only">，未登记，暂不计算</span></td></tr>
 <tr><th scope="row">搅拌</th><td>66</td><td class="acceptance">未登记</td><td class="acceptance">—<span class="sr-only">，未登记，暂不计算</span></td></tr>
 <tr><th scope="row">盖子</th><td>66</td><td class="acceptance">未登记</td><td class="acceptance">—<span class="sr-only">，未登记，暂不计算</span></td></tr></tbody>
-      <tfoot><tr><th scope="row">合计</th><td>266</td><td class="acceptance">全部未登记</td><td class="acceptance">—</td></tr></tfoot>
+      <tfoot><tr><th scope="row">合计</th><td>266</td><td class="acceptance">未登记</td><td class="acceptance">—<span class="sr-only">，未登记，暂不计算</span></td></tr></tfoot>
     </table>
   </div>
 </section>
@@ -65,12 +65,12 @@
   <div class="table-wrap" role="region" aria-label="2026-12-01 分类接收与验收表，可横向滚动" tabindex="0">
     <table>
       <caption>已接收为去重后当日首次入库数；未列类别当日新增为 0。</caption>
-      <thead><tr><th scope="col">类别</th><th scope="col">已接收</th><th scope="col">团队验收</th><th scope="col">通过率</th></tr></thead>
+      <thead><tr><th scope="col">类别</th><th scope="col">已接收</th><th scope="col">团队验收</th><th scope="col">通过率 / 已确认占比</th></tr></thead>
       <tbody><tr><th scope="row">推拉</th><td>151</td><td class="acceptance">未登记</td><td class="acceptance">—<span class="sr-only">，未登记，暂不计算</span></td></tr>
-<tr><th scope="row">纯按钮整机</th><td>158</td><td class="acceptance">未登记</td><td class="acceptance">—<span class="sr-only">，未登记，暂不计算</span></td></tr>
-<tr><th scope="row">纯旋钮整机</th><td>86</td><td class="acceptance">未登记</td><td class="acceptance">—<span class="sr-only">，未登记，暂不计算</span></td></tr>
+<tr><th scope="row">纯按钮整机</th><td>158</td><td class="acceptance">已确认通过 1 · 其余状态未知</td><td>0.6%<span class="acceptance">（已确认占比，下限）</span></td></tr>
+<tr><th scope="row">纯旋钮整机</th><td>86</td><td class="acceptance">已确认通过 1 · 其余状态未知</td><td>1.2%<span class="acceptance">（已确认占比，下限）</span></td></tr>
 <tr><th scope="row">按钮与旋钮混合整机</th><td>6</td><td class="acceptance">未登记</td><td class="acceptance">—<span class="sr-only">，未登记，暂不计算</span></td></tr></tbody>
-      <tfoot><tr><th scope="row">合计</th><td>401</td><td class="acceptance">全部未登记</td><td class="acceptance">—</td></tr></tfoot>
+      <tfoot><tr><th scope="row">合计</th><td>401</td><td class="acceptance">已确认通过 2 · 其余状态未知</td><td>0.5%<span class="acceptance">（已确认占比，下限）</span></td></tr></tfoot>
     </table>
   </div>
 </section>
@@ -80,10 +80,10 @@
       <li><strong>已接收</strong>是去重后当日首次入库的唯一资产数。已入库资产再次交付不增加当日或累计接收数，也不进入验收分母。</li>
       <li><strong>接收日期</strong>是唯一资产首次入库的日期，不代表资产生产日期。生产日期单独记录，未提供时明确标注。</li>
       <li><strong>整机分类</strong>中，纯按钮、纯旋钮与混合整机互斥；混合整机只计一次。</li>
-      <li><strong>团队验收</strong>按首次入库日期、类别登记，通过率为该行通过数除以唯一入库数。未登记的数值保持未知；源方质量声明不代替团队验收。</li>
+      <li><strong>团队验收</strong>按首次入库日期、类别登记。完整登记时，通过率为该行通过数除以唯一入库数；部分登记时，只展示已确认通过数及其占唯一入库数的比例，标明为下限。未登记的数值保持未知；源方质量声明不代替团队验收。</li>
     </ul>
   </section>
 </main>
-<footer class="wrap"><p>统计截至 2026-12-02。本页只展示接收与验收汇总。</p></footer>
+<footer class="wrap"><p>统计截至 2026-12-03。本页只展示接收与验收汇总。</p></footer>
 </body>
 </html>
