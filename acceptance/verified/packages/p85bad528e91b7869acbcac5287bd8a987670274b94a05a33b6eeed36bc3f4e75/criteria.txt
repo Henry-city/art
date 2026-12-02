@@ -1,0 +1,1371 @@
+# Standard 1
+
+# Faithful excerpt: shared pose IK and _ControlPolicy only. Original line mapping is private.
+import mujoco
+
+
+import numpy as np
+
+
+from scipy.spatial.transform import Rotation, Slerp
+
+
+from molmo_spaces.policy.base_policy import PlannerPolicy
+
+
+class MuJoCoPoseIK:
+    """在独立 MjData 上求七轴 IK，复用现有 Franka 位置控制器。"""
+
+    def __init__(self, model, namespace="robot_0/"):
+        self.model = model
+        self.data = mujoco.MjData(model)
+        joints = [model.joint(f"{namespace}fr3_joint{i}").id for i in range(1, 8)]
+        self.qadr = model.jnt_qposadr[joints]
+        self.dofs = model.jnt_dofadr[joints]
+        self.limits = model.jnt_range[joints]
+        self.site_id = model.site(f"{namespace}gripper/grasp_site").id
+        self.jp = np.zeros((3, model.nv))
+        self.jr = np.zeros((3, model.nv))
+        self.position_error = self.rotation_error = np.inf
+        self.joint_margin = self.wrist_margin = 0.0
+        # A solved hold pose is a joint-position command, independent of arm
+        # tracking error. Only non-arm joints above the TCP can invalidate it.
+        context_qadr = []
+        body = int(model.site_bodyid[self.site_id])
+        while body:
+            first = int(model.body_jntadr[body])
+            for joint in range(first, first + int(model.body_jntnum[body])):
+                address = int(model.jnt_qposadr[joint])
+                if address not in self.qadr:
+                    width = {mujoco.mjtJoint.mjJNT_FREE: 7,
+                             mujoco.mjtJoint.mjJNT_BALL: 4}.get(model.jnt_type[joint], 1)
+                    context_qadr.extend(range(address, address + width))
+            body = int(model.body_parentid[body])
+        self.context_qadr = np.asarray(context_qadr, dtype=int)
+        self.clear_cache()
+
+    def clear_cache(self):
+        """Discard the single previous solution at an episode boundary."""
+        self._last_solution = None
+        self.solve_count = self.reuse_count = self.iteration_count = 0
+
+    def _errors(self, position, rotation):
+        mujoco.mj_kinematics(self.model, self.data)
+        mujoco.mj_comPos(self.model, self.data)
+        current_r = self.data.site_xmat[self.site_id].reshape(3, 3)
+        ep = position - self.data.site_xpos[self.site_id]
+        er = Rotation.from_matrix(rotation @ current_r.T).as_rotvec()
+        self.position_error, self.rotation_error = np.linalg.norm(ep), np.linalg.norm(er)
+        return ep, er
+
+    def solve(self, data, position, rotation, iterations=30):
+        position, rotation = np.asarray(position), np.asarray(rotation)
+        previous = self._last_solution
+        if previous is not None and all(np.array_equal(old, new) for old, new in zip(
+            previous[:5],
+            (position, rotation, data.qpos[self.context_qadr], data.mocap_pos, data.mocap_quat),
+        )):
+            self.reuse_count += 1
+            return previous[5].copy()
+        self.solve_count += 1
+        self.data.qpos[:] = data.qpos
+        self.data.mocap_pos[:] = data.mocap_pos
+        self.data.mocap_quat[:] = data.mocap_quat
+        updated = True
+        for _ in range(iterations):
+            # 不调用真实环境 mj_step，也不改真实 qpos；IK 只需要运动学。
+            self.iteration_count += 1
+            ep, er = self._errors(position, rotation)
+            updated = False
+            if self.position_error < 0.00015 and self.rotation_error < 0.002:
+                break
+            mujoco.mj_jacSite(self.model, self.data, self.jp, self.jr, self.site_id)
+            jac = np.vstack((self.jp[:, self.dofs], 0.35 * self.jr[:, self.dofs]))
+            error = np.concatenate((ep, 0.35 * er))
+            dq = jac.T @ np.linalg.solve(jac @ jac.T + 0.0001 * np.eye(6), error)
+            dq *= min(1.0, 0.15 / max(np.linalg.norm(dq), 1e-9))
+            self.data.qpos[self.qadr] = np.clip(
+                self.data.qpos[self.qadr] + dq,
+                self.limits[:, 0] + 0.005,
+                self.limits[:, 1] - 0.005,
+            )
+            updated = True
+        arm = self.data.qpos[self.qadr].copy()
+        # The last iteration can update qpos; report the returned solution's
+        # residual, rather than the residual immediately before that update.
+        if updated:
+            self._errors(position, rotation)
+        margins = np.minimum(arm - self.limits[:, 0], self.limits[:, 1] - arm)
+        self.joint_margin = float(np.min(margins))
+        self.wrist_margin = float(np.min(margins[-3:]))
+        self._last_solution = None
+        if self.position_error < 0.00015 and self.rotation_error < 0.002:
+            self._last_solution = tuple(value.copy() for value in (
+                position, rotation, data.qpos[self.context_qadr],
+                data.mocap_pos, data.mocap_quat, arm,
+            ))
+        return arm
+
+
+class _ControlPolicy(PlannerPolicy):
+    def __init__(self, config, task):
+        super().__init__(config, task)
+        self.model = task.env.current_model
+        self.data = task.env.current_data
+        self.metadata = config.task_config.metadata
+        chain = getattr(task,"lever_compact_chain",None)
+        self.ik = (chain.solver(self.model) if chain is not None else
+                   MuJoCoPoseIK(self.model, config.robot_config.robot_namespace))
+        self.phase = "approach"
+        self._retry_count = 0
+        self.native_initial_state = False
+
+    @property
+    def planners(self):
+        return {"cpu_pose_ik": self.ik}
+
+    @property
+    def retry_count(self):
+        return self._retry_count
+
+    def get_phase(self):
+        return self.phase
+
+    def get_all_phases(self):
+        return {name: i for i, name in enumerate(
+            ("approach", "grasp", "press", "hold", "turn", "release", "retreat", "done", "shift")
+        )}
+
+    def reset(self):
+        self.ik.clear_cache()
+        self.start_time = float(self.data.time)
+        self.phase = "approach"
+        self.start_position = self.data.site_xpos[self.ik.site_id].copy()
+        self.start_rotation = self.data.site_xmat[self.ik.site_id].reshape(3, 3).copy()
+        site_name = self.metadata.get("press_site", self.metadata.get("grasp_site"))
+        site = self.model.site(site_name).id
+        self.contact_position = self.data.site_xpos[site].copy()
+        self.contact_rotation = self.data.site_xmat[site].reshape(3, 3).copy()
+        joint = self.model.joint(self.metadata["joint_name"]).id
+        self.axis = self.data.xaxis[joint].copy()
+        tool_yaw = self.metadata.get("tool_yaw_offset_rad")
+        if tool_yaw is None and self.metadata["control_type"] == "lever" and (
+            self.model.jnt_type[joint] == mujoco.mjtJoint.mjJNT_HINGE
+        ):
+            # Closing along the hinge keeps the fingers out of the lever's
+            # swept arc, especially for downward strokes above a worktop.
+            tool_yaw = np.arctan2(-np.dot(self.axis, self.contact_rotation[:, 0]),
+                                 np.dot(self.axis, self.contact_rotation[:, 1]))
+            if tool_yaw > np.pi / 2:
+                tool_yaw -= np.pi
+            elif tool_yaw < -np.pi / 2:
+                tool_yaw += np.pi
+            grip_size = self.metadata.get("collision_envelope", {}).get("grip_size_xyz_m")
+            if grip_size is not None:
+                span = np.dot(np.abs(self.metadata["joint_axis"]), grip_size)
+                if span > .07:
+                    # Wide T handles use the annotated narrow pinch faces.
+                    tool_yaw = 0.0
+        self.tool_yaw = float(tool_yaw or 0.0)
+        self.contact_rotation = self.contact_rotation @ Rotation.from_euler(
+            "z", self.tool_yaw
+        ).as_matrix()
+        pitch = self.metadata.get("lever_grasp_pitch_rad", 0.)
+        if pitch:
+            self.contact_rotation = self.contact_rotation @ Rotation.from_euler("y", pitch).as_matrix()
+        grasp_reference = self.metadata.get("lever_demonstrated_grasp")
+        if grasp_reference:
+            frame = self.data.site_xmat[site].reshape(3,3)
+            offset = np.asarray(grasp_reference["tcp_local_contact_m"])
+            self.contact_position += frame @ (offset*min(1.,.045/max(np.linalg.norm(offset),1.e-9)))
+            self.contact_rotation = frame @ Rotation.from_quat(grasp_reference["tcp_local_contact_xyzw"]).as_matrix()
+        self.grasp_side_flipped = False
+        if self.metadata.get("grasp_flip_toward_base", False):
+            # A thin valve lever can be pinched from either side while keeping
+            # the same closing axis. Choose the side facing the sampled base;
+            # this changes the grasp, never the original placement sample.
+            base = self.model.body(self.config.robot_config.robot_namespace + "base").id
+            toward_base = self.data.xpos[base] - self.contact_position
+            if np.dot(toward_base, -self.contact_rotation[:, 2]) < 0:
+                self.contact_rotation = self.contact_rotation @ Rotation.from_euler("y", np.pi).as_matrix()
+                self.grasp_side_flipped = True
+        if self.metadata["control_type"] == "button":
+            self.approach_axis = self.axis
+        else:
+            self.approach_axis = -self.axis
+        segments = self._segments()
+        if self.native_initial_state:
+            phase, duration, end_p, end_r, gripper = segments[0]
+            distance = np.linalg.norm(end_p - self.start_position)
+            angle = np.linalg.norm(Rotation.from_matrix(end_r @ self.start_rotation.T).as_rotvec())
+            # Smoothstep peaks at 1.5 times its mean speed. The native home
+            # can be much farther away than the legacy pregrasp initializer.
+            duration = max(duration, 1.5 * distance / 0.20, 1.5 * angle / 0.80)
+            segments[0] = (phase, duration, end_p, end_r, gripper)
+            self._last_arm_command = self.data.qpos[self.ik.qadr].copy()
+            self._last_arm_command_time = float(self.data.time)
+        self.initial_approach_duration = float(segments[0][1])
+        self._set_segments(segments)
+
+    def _set_segments(self, segments):
+        self.segments = segments
+        start_r = self.start_rotation
+        self._segment_rotations = []
+        for _, _, _, end_r, _ in segments:
+            self._segment_rotations.append(
+                None if np.array_equal(start_r, end_r) else
+                Slerp([0, 1], Rotation.from_matrix([start_r, end_r]))
+            )
+            start_r = end_r
+
+    def _segments(self):
+        raise NotImplementedError
+
+    def _refine_target_pose(self, position, rotation):
+        return position, rotation
+
+    def _arm_target(self, index, elapsed, position, rotation):
+        return self.ik.solve(self.data, position, rotation)
+
+    def _turn_amount(self, index):
+        return self.turn_delta
+
+    def _turn_position(self, start_position, turn, progress):
+        return self.turn_pivot + turn @ (start_position - self.turn_pivot)
+
+    def _segment_progress(self, phase, fraction):
+        return fraction * fraction * (3 - 2 * fraction)
+
+    def get_action(self, observation):
+        elapsed = float(self.data.time) - self.start_time
+        start_p, start_r = self.start_position, self.start_rotation
+        gripper = 0.0
+        for index, (phase, duration, end_p, end_r, gripper) in enumerate(self.segments):
+            if elapsed <= duration:
+                self.phase = phase
+                s = self._segment_progress(phase, np.clip(elapsed / duration, 0.0, 1.0))
+                position = end_p if np.array_equal(start_p, end_p) else (1 - s) * start_p + s * end_p
+                interpolate = self._segment_rotations[index]
+                rotation = end_r if interpolate is None else interpolate(s).as_matrix()
+                if phase == "turn":
+                    turn = Rotation.from_rotvec(self.axis * self._turn_amount(index) * s).as_matrix()
+                    position = self._turn_position(start_p, turn, s)
+                    rotation = turn @ start_r
+                break
+            elapsed -= duration
+            start_p, start_r = end_p, end_r
+        else:
+            self.phase = "done"
+            index = len(self.segments)
+            position, rotation = start_p, start_r
+        if self.phase == "approach" and getattr(self, "handle_approach", None) is not None:
+            position, rotation = self.handle_approach.sample(float(self.data.time) - self.start_time)
+        position, rotation = self._refine_target_pose(position, rotation)
+        clearance = getattr(self, "lever_clearance_ik", None)
+        arm = (clearance.command(position, rotation) if clearance is not None
+               else self._arm_target(index, elapsed, position, rotation))
+        if self.native_initial_state:
+            now = float(self.data.time)
+            limit = 1.2 * max(0.0, now - self._last_arm_command_time)
+            arm = self._last_arm_command + np.clip(arm - self._last_arm_command, -limit, limit)
+            self._last_arm_command = arm.copy()
+            self._last_arm_command_time = now
+        action = {"arm": arm, "gripper": np.asarray([gripper])}
+        if self.phase == "done":
+            action["done"] = True
+        return action
+
+    def get_info(self):
+        solved = self.ik.solve_count > 0
+        return {"control_policy": type(self).__name__, "phase": self.phase,
+                "done": self.phase == "done",
+                "native_initial_state": self.native_initial_state,
+                "tool_yaw_offset_rad": self.tool_yaw,
+                "grasp_side_flipped": self.grasp_side_flipped,
+                "initial_approach_duration_s": self.initial_approach_duration,
+                "ik_position_error_m": float(self.ik.position_error) if solved else None,
+                "ik_rotation_error_rad": float(self.ik.rotation_error) if solved else None,
+                "ik_joint_margin_rad": self.ik.joint_margin,
+                "ik_wrist_margin_rad": self.ik.wrist_margin,
+                "ik_solve_count": self.ik.solve_count,
+                "ik_reuse_count": self.ik.reuse_count,
+                "ik_iteration_count": self.ik.iteration_count}
+
+
+
+
+# Standard 2
+
+"""Exact surface binding for the opt-in, single-sided passive push.
+
+Geometry search may inspect a rigid moving subtree. Execution and collision
+admission bind only the one selected physical geom, never that whole subtree.
+These functions read model metadata and do not change the model or physics.
+"""
+
+from collections.abc import Mapping
+from operator import index
+from typing import Any
+
+import mujoco
+import numpy as np
+
+from molmo_spaces.tasks.util_samplers.push_pull_contact import PushContact, slide_geom_ids
+
+
+SINGLE_SIDED_PUSH_METHOD = "single_sided_contact"
+ANNOTATED_PUSH_METHOD = "annotated_open_hand"
+
+
+def single_sided_push(metadata: Mapping[str, Any]) -> bool:
+    enabled = metadata.get("push_method") in (SINGLE_SIDED_PUSH_METHOD, ANNOTATED_PUSH_METHOD)
+    if enabled and metadata.get("task_type") != "push_home":
+        raise ValueError(f"{metadata['push_method']} is only supported for push_home")
+    return enabled
+
+
+def rigid_push_contact_geom(model, joint_id: int, geom: int | str) -> int:
+    """Validate one collidable surface rigidly attached to the bound slider."""
+    if isinstance(geom, str):
+        gid = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, geom)
+    else:
+        try:
+            gid = index(geom)
+        except TypeError as exc:
+            raise ValueError("push contact must be one geom id or exact geom name") from exc
+    if not 0 <= gid < model.ngeom:
+        raise ValueError("push contact must name an existing geom")
+    if not (model.geom_contype[gid] or model.geom_conaffinity[gid]):
+        raise ValueError("push contact must be a collidable physical surface")
+    if gid not in slide_geom_ids(model, joint_id):
+        raise ValueError("push contact must move rigidly with the bound slide without another independent joint")
+    if not model.geom(gid).name:
+        raise ValueError("push contact must have an exact geom name")
+    return int(gid)
+
+
+def load_push_regions(model, metadata, joint_id):
+    """Bind reviewed geom-local patches by exact name in the loaded scene."""
+    result = {}
+    for region in metadata["push_contact_regions"]:
+        name = region["geom_name"]
+        gid = rigid_push_contact_geom(model, joint_id, name)
+        point = np.asarray(region["center_geom_m"], dtype=float)
+        normal = np.asarray(region["outward_normal_geom"], dtype=float)
+        radius = float(region["radius_m"])
+        if (point.shape != (3,) or normal.shape != (3,) or not np.isfinite(point).all()
+                or not np.isclose(np.linalg.norm(normal), 1., atol=1e-5)
+                or not .005 - 1e-9 <= radius <= .06):
+            raise ValueError(f"Invalid push region on {name}")
+        candidate = PushContact(gid, name, point, normal, normal, "annotated_region",
+                                float(region["axis_alignment"]), radius)
+        result.setdefault(gid, []).append(candidate)
+    return result
+
+
+def annotated_push_contact_allowed(data, target, point, normal, direction, regions):
+    """Use the actual loaded contact, exact target and finite annotated area."""
+    if float(normal @ direction) < .8:
+        return False
+    rotation = data.geom_xmat[target].reshape(3, 3)
+    point = rotation.T @ (point - data.geom_xpos[target])
+    normal = rotation.T @ normal
+    for region in regions:
+        # The contact normal on the target points in, opposite its outer face.
+        if float(-normal @ region.normal) < .8:
+            continue
+        delta = point - region.point
+        depth = float(delta @ region.normal)
+        if abs(depth) <= .008 and np.linalg.norm(delta - depth * region.normal) <= region.contact_radius:
+            return True
+    return False
+
+# These are geometric tolerances on the measured Robotiq hand, independent of
+# the manipulated asset. They do not change the 3 N collision admission rule.
+PUSH_TIP_CLOSED_GAP_M = .001
+PUSH_TIP_REAR_BAND_M = .0005
+PUSH_TIP_FORWARD_BAND_M = .001
+PUSH_TIP_SURFACE_TOLERANCE_M = .00025
+PUSH_TIP_MINIMUM_FACE_ALIGNMENT = .95
+PUSH_TIP_MINIMUM_FORCE_ALIGNMENT = .8
+
+
+def _tip_namespace(model, tcp_site_id, namespace="robot_0/"):
+    if tcp_site_id is not None and 0 <= int(tcp_site_id) < model.nsite:
+        name = model.site(int(tcp_site_id)).name or ""
+        if "/gripper/" in name:
+            return name.split("/gripper/", 1)[0] + "/"
+    return namespace
+
+
+def push_tip_actors(model, data=None, tcp_site_id=None, namespace="robot_0/"):
+    """Identify exact Robotiq pad2 and tongue collision geoms, not whole links.
+
+    The tongue collision meshes are unnamed in the installed robot. Their
+    exact mesh and parent-body identities distinguish them from the rear
+    ``follower`` structure on the same body. Position alone grants no permit.
+    """
+    prefix = _tip_namespace(model, tcp_site_id, namespace) + "gripper/"
+    result = set()
+    for side in ("left", "right"):
+        pad = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, prefix + side + "_pad2")
+        if pad >= 0 and (model.geom_contype[pad] or model.geom_conaffinity[pad]):
+            result.add(pad)
+        body = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, prefix + side + "_follower")
+        if body < 0:
+            continue
+        first = int(model.body_geomadr[body])
+        for gid in range(first, first + int(model.body_geomnum[body])):
+            if (model.geom_type[gid] != mujoco.mjtGeom.mjGEOM_MESH
+                    or not (model.geom_contype[gid] or model.geom_conaffinity[gid])):
+                continue
+            mesh = int(model.geom_dataid[gid])
+            if model.mesh(mesh).name == prefix + "tongue":
+                result.add(gid)
+    return frozenset(result)
+
+
+def push_tip_actor_subset(model, actor_geom_ids=None, *, configured=None, tcp_site_id=None):
+    """Validate a bound actor subset without allowing another robot component."""
+    eligible = push_tip_actors(model, tcp_site_id=tcp_site_id)
+    actors = eligible if actor_geom_ids is None else frozenset(int(gid) for gid in actor_geom_ids)
+    if (not actors or not actors <= eligible
+            or (configured is not None and not actors <= frozenset(configured))):
+        raise ValueError("push actors must be exact configured Robotiq fingertip pad2/tongue geoms")
+    return actors
+
+
+def push_contact_actor_point(contact, normal_on_target):
+    """Recover the actor material point from MuJoCo's contact midpoint."""
+    return np.asarray(contact.pos) - .5 * float(contact.dist) * np.asarray(normal_on_target)
+
+
+def _closed_pad_geometry(model, data, tcp_site_id):
+    """Return measured pad2 front geometry only for an actually closed hand."""
+    tcp_site_id = int(tcp_site_id)
+    if not 0 <= tcp_site_id < model.nsite:
+        return None
+    prefix = _tip_namespace(model, tcp_site_id) + "gripper/"
+    pads = [mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, prefix + side + "_pad2")
+            for side in ("left", "right")]
+    if any(gid < 0 or model.geom_type[gid] != mujoco.mjtGeom.mjGEOM_BOX for gid in pads):
+        return None
+    rotation = data.site_xmat[tcp_site_id].reshape(3, 3)
+    tcp = data.site_xpos[tcp_site_id]
+    bounds, fronts = [], []
+    for gid in pads:
+        frame = rotation.T @ data.geom_xmat[gid].reshape(3, 3)
+        center = rotation.T @ (data.geom_xpos[gid] - tcp)
+        extent = np.abs(frame) @ model.geom_size[gid]
+        # Pad2's actual forward end must face the TCP forward direction. An
+        # open or folded finger does not become a pushing tip by its name.
+        axis = int(np.argmax(np.abs(frame[2])))
+        if abs(float(frame[2, axis])) < PUSH_TIP_MINIMUM_FACE_ALIGNMENT:
+            return None
+        bounds.append((center - extent, center + extent))
+        fronts.append(float(center[2] + extent[2]))
+    left, right = sorted(bounds, key=lambda bound: float((bound[0][1] + bound[1][1]) * .5))
+    gap = float(right[0][1] - left[1][1])
+    if abs(gap) > PUSH_TIP_CLOSED_GAP_M:
+        return None
+    return rotation, tcp, max(fronts)
+
+
+def _front_surface_normals(model, data, actor_id, point, tcp_rotation):
+    """Yield only real front-facing box ends or tongue mesh triangles at point."""
+    frame = data.geom_xmat[actor_id].reshape(3, 3)
+    local = frame.T @ (point - data.geom_xpos[actor_id])
+    forward_local = frame.T @ tcp_rotation[:, 2]
+    tolerance = PUSH_TIP_SURFACE_TOLERANCE_M
+    if model.geom_type[actor_id] == mujoco.mjtGeom.mjGEOM_BOX:
+        axis = int(np.argmax(np.abs(forward_local)))
+        sign = float(np.sign(forward_local[axis]))
+        if abs(float(forward_local[axis])) < PUSH_TIP_MINIMUM_FACE_ALIGNMENT:
+            return
+        if (abs(float(local[axis] - sign * model.geom_size[actor_id, axis])) <= tolerance
+                and np.all(np.abs(local) <= model.geom_size[actor_id] + tolerance)):
+            yield frame[:, axis] * sign
+    elif model.geom_type[actor_id] == mujoco.mjtGeom.mjGEOM_MESH:
+        mesh = int(model.geom_dataid[actor_id])
+        first, count = int(model.mesh_vertadr[mesh]), int(model.mesh_vertnum[mesh])
+        vertices = model.mesh_vert[first:first + count]
+        first, count = int(model.mesh_faceadr[mesh]), int(model.mesh_facenum[mesh])
+        triangles = vertices[model.mesh_face[first:first + count]]
+        edge_a, edge_b = triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0]
+        normals = np.cross(edge_a, edge_b)
+        lengths = np.linalg.norm(normals, axis=1)
+        valid = lengths > 1e-14
+        normals = normals / np.maximum(lengths[:, None], 1e-14)
+        distance = np.einsum("ij,ij->i", local - triangles[:, 0], normals)
+        valid &= ((normals @ forward_local) >= PUSH_TIP_MINIMUM_FACE_ALIGNMENT)
+        valid &= np.abs(distance) <= tolerance
+        for triangle, ea, eb, normal, depth in zip(triangles[valid], edge_a[valid], edge_b[valid],
+                                                  normals[valid], distance[valid]):
+            delta = local - depth * normal - triangle[0]
+            aa, ab, bb = float(ea @ ea), float(ea @ eb), float(eb @ eb)
+            determinant = aa * bb - ab * ab
+            if determinant <= 1e-24:
+                continue
+            u = (bb * float(delta @ ea) - ab * float(delta @ eb)) / determinant
+            v = (aa * float(delta @ eb) - ab * float(delta @ ea)) / determinant
+            if u >= -1e-6 and v >= -1e-6 and u + v <= 1. + 1e-6:
+                yield frame @ normal
+
+
+def push_tip_contact_allowed(model, data, actor_id, world_point, normal_on_target,
+                             task_axis, tcp_site_id):
+    """Recognize actual closed-hand forward-tip compression on a selected geom.
+
+    The caller must separately bind/check the one exact target geom. This
+    predicate grants no permission to a tongue's sides or rear body, to a wrist,
+    or to another target part. ``world_point`` is the actor material point (use
+    ``push_contact_actor_point`` for a contact midpoint).
+    """
+    actor_id = int(actor_id)
+    if actor_id not in push_tip_actors(model, tcp_site_id=tcp_site_id):
+        return False
+    point, normal, axis = (np.asarray(value, dtype=float) for value in
+                           (world_point, normal_on_target, task_axis))
+    if (point.shape != (3,) or normal.shape != (3,) or axis.shape != (3,)
+            or not np.isfinite(np.concatenate((point, normal, axis))).all()):
+        return False
+    normal_length, axis_length = np.linalg.norm(normal), np.linalg.norm(axis)
+    if normal_length < 1e-12 or axis_length < 1e-12:
+        return False
+    normal, axis = normal / normal_length, axis / axis_length
+    if float(normal @ axis) < PUSH_TIP_MINIMUM_FORCE_ALIGNMENT:
+        return False
+    pads = _closed_pad_geometry(model, data, tcp_site_id)
+    if pads is None:
+        return False
+    rotation, tcp, front = pads
+    z = float((point - tcp) @ rotation[:, 2])
+    if not front - PUSH_TIP_REAR_BAND_M <= z <= front + PUSH_TIP_FORWARD_BAND_M:
+        return False
+    return any(float(normal @ outward) >= PUSH_TIP_MINIMUM_FORCE_ALIGNMENT
+               for outward in _front_surface_normals(model, data, actor_id, point, rotation))
+
+
+# Standard 3
+
+"""Measure non-target contacts and nonadjacent arm self contact in real steps."""
+
+import importlib.util
+from pathlib import Path
+import re
+
+import mujoco
+
+from molmo_spaces.tasks.push_pull_contact import (
+    ANNOTATED_PUSH_METHOD, annotated_push_contact_allowed, load_push_regions,
+    rigid_push_contact_geom, single_sided_push,
+    push_tip_actor_subset, push_tip_contact_allowed, push_contact_actor_point,
+)
+
+_path = Path(__file__).resolve().parents[1] / "real-controls-native/evidence.py"
+_spec = importlib.util.spec_from_file_location("native_control_evidence", _path)
+_native = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_native)
+
+
+class PushPullEpisodeEvidence(_native.RealControlEpisodeEvidence):
+    def __init__(self, model, metadata, native_initial_state):
+        super().__init__(model, metadata, native_initial_state)
+        self.single_sided_push = single_sided_push(metadata)
+        self.push_regions = (load_push_regions(model, metadata, self.target_joint)
+                             if metadata.get("push_method") == ANNOTATED_PUSH_METHOD else None)
+        self.selected_push_contact_geom = ""
+        self.push_actor_geom_ids = frozenset()
+        self.push_tcp_site_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_SITE,
+                                                "robot_0/gripper/grasp_site")
+        if self.single_sided_push:
+            # Search may inspect several moving surfaces, but no surface is
+            # exempt from collision admission until the policy selects one.
+            self.target_geoms = set()
+        self.link_number = {}
+        for gid in range(model.ngeom):
+            body = model.body(int(model.geom_bodyid[gid])).name or ""
+            match = re.fullmatch(r"robot_0/fr3_link([0-7])", body)
+            if match:
+                self.link_number[gid] = int(match.group(1))
+            elif body.startswith("robot_0/gripper/"):
+                self.link_number[gid] = 8
+        self.self_contacts = {}
+        self.target_contact_by_robot_geom_n = {}
+        self.target_contact_normal_on_slider_at_peak_world = {}
+        self.target_contact_task_alignment_at_peak = {}
+        self.target_contact_point_on_actor_at_peak_world = {}
+        self.target_contact_tip_allowed_at_peak = {}
+        self.selected_target_contact_steps = 0
+
+    def validate_push_contact(self, geom, actor_geom_ids=None):
+        if not self.single_sided_push:
+            raise ValueError("push contact binding requires single_sided_contact")
+        gid = rigid_push_contact_geom(self.model, self.target_joint, geom)
+        if self.push_regions is not None and gid not in self.push_regions:
+            raise ValueError("Selected push contact has no annotated region")
+        actors = push_tip_actor_subset(self.model, actor_geom_ids,
+            configured=[actor for actor in range(self.model.ngeom) if self.arm[actor]],
+            tcp_site_id=self.push_tcp_site_id)
+        name = self.model.geom(gid).name
+        if self.selected_push_contact_geom:
+            if self.selected_push_contact_geom != name or self.push_actor_geom_ids != actors:
+                raise ValueError("push contact cannot be rebound after selection or physics")
+        return gid
+
+    def bind_push_contact(self, geom, actor_geom_ids=None):
+        gid = self.validate_push_contact(geom, actor_geom_ids=actor_geom_ids)
+        self.push_actor_geom_ids = push_tip_actor_subset(self.model, actor_geom_ids,
+                                                         tcp_site_id=self.push_tcp_site_id)
+        # Free-space finger closure is observed before the first selection.
+        # Binding changes the future allowed pair only; all pre-binding
+        # unexpected contacts and other cumulative evidence remain intact.
+        self.target_geoms = {gid}
+        self.selected_push_contact_geom = self.model.geom(gid).name
+        return gid
+
+    def reset(self, data):
+        super().reset(data)
+        self.self_contacts = {}
+        self.target_contact_by_robot_geom_n = {}
+        self.target_contact_normal_on_slider_at_peak_world = {}
+        self.target_contact_task_alignment_at_peak = {}
+        self.target_contact_point_on_actor_at_peak_world = {}
+        self.target_contact_tip_allowed_at_peak = {}
+        self.selected_target_contact_steps = 0
+        self.selected_push_contact_geom = ""
+        self.push_actor_geom_ids = frozenset()
+        if self.single_sided_push:
+            self.target_geoms = set()
+
+    def __call__(self, data):
+        super().__call__(data)
+        selected_contact = False
+        for index, contact in enumerate(data.contact):
+            a, b = int(contact.geom1), int(contact.geom2)
+            if a < 0 or b < 0:
+                continue
+            if (self.single_sided_push and contact.efc_address >= 0
+                    and ((self.robot[a] and b in self.target_geoms)
+                         or (self.robot[b] and a in self.target_geoms))):
+                actor, target = (a, b) if self.robot[a] else (b, a)
+                mujoco.mj_contactForce(self.model, data, index, self.force)
+                normal = max(0., float(self.force[0]))
+                normal_world = contact.frame[:3] * (1. if b == target else -1.)
+                point = push_contact_actor_point(contact, normal_world)
+                direction = data.xaxis[self.target_joint] * float(self.metadata["target_direction"])
+                allowed = actor in self.push_actor_geom_ids and (
+                    annotated_push_contact_allowed(data, target, point, normal_world, direction,
+                                                   self.push_regions[target])
+                    if self.push_regions is not None
+                    else push_tip_contact_allowed(self.model, data, actor, point, normal_world,
+                                                  direction, self.push_tcp_site_id))
+                if not allowed and self.arm[actor] and normal > .05:
+                    # Exact actor identity alone grants no exception: a tongue
+                    # side/rear, a palm or arm strike remains unexpected.
+                    key = f"{self.names[actor]} / {self.names[target]}"
+                    self.unexpected[key] = max(normal, self.unexpected.get(key, 0.))
+                if normal > .01:
+                    selected_contact = True
+                    key = f"{self.names[actor]} / {self.names[target]}"
+                    if normal > self.target_contact_by_robot_geom_n.get(key, 0.):
+                        self.target_contact_by_robot_geom_n[key] = normal
+                        normal_world = contact.frame[:3] * (1. if b == target else -1.)
+                        self.target_contact_normal_on_slider_at_peak_world[key] = normal_world.tolist()
+                        self.target_contact_point_on_actor_at_peak_world[key] = point.tolist()
+                        self.target_contact_tip_allowed_at_peak[key] = bool(allowed)
+                        self.target_contact_task_alignment_at_peak[key] = float(normal_world @ (
+                            data.xaxis[self.target_joint] * float(self.metadata["target_direction"])))
+            if a not in self.link_number or b not in self.link_number:
+                continue
+            left, right = self.link_number[a], self.link_number[b]
+            # Adjacent arm members and the gripper's internal linkage are
+            # designed to meet. A wrist touching an upper arm is different.
+            if abs(left - right) <= 1 or (left == 8 and right >= 6) or (right == 8 and left >= 6):
+                continue
+            if contact.efc_address < 0:
+                continue
+            mujoco.mj_contactForce(self.model, data, index, self.force)
+            normal = float(self.force[0])
+            if normal > .05:
+                key = " / ".join(sorted((self.names[a], self.names[b])))
+                self.self_contacts[key] = max(normal, self.self_contacts.get(key, 0.))
+        self.selected_target_contact_steps += int(selected_contact)
+
+    @staticmethod
+    def _push_safety_failure_from_report(safety):
+        """Name only existing cumulative admission failures, with their limits."""
+        reasons = []
+        if safety["max_non_target_contact_n"] > safety["contact_limit_n"]:
+            reasons.append("non_target_collision")
+        if not safety["self_contact_clear"]:
+            reasons.append("nonadjacent_arm_self_contact")
+        if not safety["non_target_joint_held"]:
+            reasons.append("neighbor_motion")
+        if not safety["connect_residual_clear"]:
+            reasons.append("linkage_residual")
+        if not safety["finite_physics_state"] or not safety["initial_state_exactly_equal"]:
+            reasons.append("invalid_physics")
+        # Some packaged native evidence adapters also report joint-limit
+        # admission. Reuse it when present; this API adds no new limit rule.
+        if safety.get("joint_limit_within_tolerance") is False:
+            reasons.append("joint_limit")
+        return "+".join(reasons)
+
+    def push_safety_failure(self):
+        """Read permanent direct-push failures without resetting any history.
+
+        The policy may unload and withdraw after a failure, but another attempt
+        cannot erase a recorded collision or any other cumulative safety gate.
+        Legacy pinch/pull policies do not use this opt-in execution interlock.
+        """
+        if not self.single_sided_push:
+            return ""
+        return self.check({"final": {}})[3]["push_safety_failure"]
+
+    def check(self, physical):
+        initial, final, state_correct, safety = super().check(physical)
+        peak = max(self.self_contacts.values(), default=0.)
+        safety.update(nonadjacent_arm_self_contacts_n=self.self_contacts,
+                      max_nonadjacent_arm_self_contact_n=peak,
+                      self_contact_limit_n=3., self_contact_clear=peak <= 3.)
+        safety["clear"] = bool(safety["clear"] and safety["self_contact_clear"])
+        if self.single_sided_push:
+            safety.update(
+                push_method=self.metadata["push_method"],
+                selected_push_contact_geom=self.selected_push_contact_geom,
+                permitted_contact_actor_geoms=sorted(self.names[gid] for gid in self.push_actor_geom_ids),
+                permitted_contact_geoms=([self.selected_push_contact_geom]
+                                         if self.selected_push_contact_geom else []),
+                selected_target_contact_steps=self.selected_target_contact_steps,
+                target_contact_by_robot_geom_n=self.target_contact_by_robot_geom_n,
+                target_contact_normal_on_slider_at_peak_world=self.target_contact_normal_on_slider_at_peak_world,
+                target_contact_task_alignment_at_peak=self.target_contact_task_alignment_at_peak,
+                target_contact_point_on_actor_at_peak_world=self.target_contact_point_on_actor_at_peak_world,
+                target_contact_tip_allowed_at_peak=self.target_contact_tip_allowed_at_peak,
+                push_contact_scope="one selected collidable slide geom against real closed Robotiq forward tip surfaces only",
+            )
+            safety["clear"] = bool(safety["clear"] and self.selected_push_contact_geom)
+            safety["push_safety_failure"] = self._push_safety_failure_from_report(safety)
+        return initial, final, state_correct, safety
+
+
+# Standard 4
+
+"""Numerical, observation-only evidence for a passive sliding member.
+
+An environment adapter must read the bound scalar slide joint after each physics
+step. ``target_contact`` means a loaded actor-to-target contact in that interval,
+not proximity, a gripper command, or contact with an unrelated body. ``ee_distance``
+is the measured end-effector distance to the target contact surfaces, in metres.
+This module has no simulation dependency and never writes a joint or control.
+"""
+
+from dataclasses import dataclass, field
+import math
+from typing import Any, Mapping
+
+
+@dataclass
+class PushPullState:
+    """Track a distance goal, physical contact, settling, release and withdrawal.
+
+    ``q_closed`` and ``q_open`` are the actual authored slide endpoints in metres,
+    including offsets and negative ranges. The opening coordinate is positive
+    from closed to open: ``(q - q_closed) * sign(q_open - q_closed)``.
+
+    ``pull_to_distance`` uses exactly one of ``distance_m`` (absolute extension
+    from the closed pose) and ``displacement_m`` (positive opening displacement
+    from the position recorded by ``reset``). ``push_home`` targets the closed
+    pose and accepts neither distance field. It does not reinterpret an arbitrary
+    relative push as a home command. A relative push would need a separate task.
+
+    Tolerances and retreat distance are metres, residual speed is metres/second,
+    and hold duration is seconds. ``contact_motion_epsilon_m`` only suppresses
+    numerical equality; it is not a required stroke fraction. ``joint_binding``
+    optionally preserves exact manifest identity for the caller to verify against
+    its model. Only ``enclosed_drawer=True`` enables the Open/Close semantic alias;
+    the distance verdict never uses the legacy 0.15/0.85 reward thresholds.
+    """
+
+    q_closed: float
+    q_open: float
+    task_type: str = "pull_to_distance"
+    distance_m: float | None = None
+    displacement_m: float | None = None
+    tolerance_m: float = 0.005
+    residual_speed_m_s: float = 0.01
+    hold_duration_s: float = 0.3
+    retreat_distance_m: float = 0.05
+    contact_motion_epsilon_m: float = 1e-9
+    joint_type: str = "slide"
+    joint_binding: Mapping[str, Any] | None = None
+    enclosed_drawer: bool = False
+
+    initial_q: float | None = field(init=False, default=None)
+    goal_q: float | None = field(init=False, default=None)
+
+    def __post_init__(self) -> None:
+        for name in ("q_closed", "q_open", "tolerance_m", "residual_speed_m_s",
+                     "hold_duration_s", "retreat_distance_m", "contact_motion_epsilon_m"):
+            value = float(getattr(self, name))
+            if not math.isfinite(value):
+                raise ValueError(f"{name} must be finite")
+            setattr(self, name, value)
+        if self.joint_type != "slide" or self.q_closed == self.q_open:
+            raise ValueError("push/pull requires a scalar slide with distinct closed/open endpoints")
+        if self.tolerance_m <= 0:
+            raise ValueError("position tolerance must be positive")
+        if any(getattr(self, name) < 0 for name in (
+                "hold_duration_s", "retreat_distance_m", "residual_speed_m_s", "contact_motion_epsilon_m")):
+            raise ValueError("hold, retreat distance, residual speed and contact motion epsilon must be nonnegative")
+        self._opening_sign = 1.0 if self.q_open > self.q_closed else -1.0
+        self._span = abs(self.q_open - self.q_closed)
+        if self.task_type == "pull_to_distance":
+            if (self.distance_m is None) == (self.displacement_m is None):
+                raise ValueError("pull_to_distance requires exactly one distance_m or displacement_m")
+            name = "distance_m" if self.distance_m is not None else "displacement_m"
+            distance = float(getattr(self, name))
+            if not math.isfinite(distance) or not 0 < distance <= self._span + 1e-12:
+                raise ValueError(f"{name} must be positive and within the authored slide travel")
+            setattr(self, name, distance)
+        elif self.task_type == "push_home":
+            if self.distance_m is not None or self.displacement_m is not None:
+                raise ValueError("push_home targets q_closed and accepts no distance or displacement")
+        else:
+            raise ValueError("task_type must be pull_to_distance or push_home")
+        if self.joint_binding is not None:
+            self.joint_binding = dict(self.joint_binding)
+
+    def reset(self, q: float) -> None:
+        """Record the actual initial position and clear evidence, without moving it."""
+        q = float(q)
+        if not math.isfinite(q):
+            raise ValueError("initial q must be finite")
+        extension = self._extension(q)
+        if not -self.tolerance_m <= extension <= self._span + self.tolerance_m:
+            raise ValueError("initial q must be within the authored slide travel")
+        goal_extension = (0.0 if self.task_type == "push_home" else
+                          self.distance_m if self.distance_m is not None else
+                          extension + self.displacement_m)
+        if not -1e-12 <= goal_extension <= self._span + 1e-12:
+            raise ValueError("requested goal must be within the authored slide travel")
+        # Snap only derived-goal floating-point roundoff to the authored endpoint;
+        # observed q is retained verbatim, including any physical limit overrun.
+        if math.isclose(goal_extension, self._span, rel_tol=0.0, abs_tol=1e-12):
+            goal_extension = self._span
+        self.initial_q = self.q = q
+        self.goal_q = self.q_closed + self._opening_sign * goal_extension
+        self._goal_extension = goal_extension
+        self._task_sign = self._opening_sign * (1 if self.task_type == "pull_to_distance" else -1)
+        self.initially_at_goal = abs(q - self.goal_q) <= self.tolerance_m
+        self.initial_direction_valid = (self.goal_q - q) * self._task_sign > self.tolerance_m
+        self.qvel = 0.0
+        self.elapsed_seconds = self.stable_seconds = 0.0
+        self.contact_seen = self.contact_now = False
+        self.contact_motion_m = 0.0
+        self.ee_distance_m = None
+        self.retreated = False
+        self.min_extension_m = self.max_extension_m = extension
+        self._previous_quiet = False
+
+    def _extension(self, q: float) -> float:
+        return (q - self.q_closed) * self._opening_sign
+
+    def observe(self, q: float, qvel: float, dt: float,
+                target_contact: bool, ee_distance: float, *, target_touching: bool | None = None) -> bool:
+        """Consume one advanced measurement and return the current success verdict.
+
+        ``dt`` is elapsed physical time, not wall-clock time. The arrival interval
+        is not credited as time settled because its beginning may be outside the
+        goal. Loaded contact without simultaneous instructed motion cannot turn
+        uncontacted motion into a successful manipulation retroactively.
+        The release check can separately observe touch in any direction.
+        """
+        if self.initial_q is None:
+            raise RuntimeError("call reset(q) before observe")
+        q, qvel, dt, ee_distance = map(float, (q, qvel, dt, ee_distance))
+        if not all(math.isfinite(value) for value in (q, qvel, dt, ee_distance)):
+            raise ValueError("observations must be finite")
+        if dt <= 0 or ee_distance < 0:
+            raise ValueError("dt must be positive and ee_distance nonnegative")
+        directed_motion = (q - self.q) * self._task_sign
+        self.contact_now = bool(target_contact)
+        if self.contact_now and directed_motion > self.contact_motion_epsilon_m:
+            self.contact_seen = True
+            self.contact_motion_m += directed_motion
+        self.q, self.qvel = q, qvel
+        self.elapsed_seconds += dt
+        extension = self._extension(q)
+        self.min_extension_m = min(self.min_extension_m, extension)
+        self.max_extension_m = max(self.max_extension_m, extension)
+        quiet = (abs(q - self.goal_q) <= self.tolerance_m
+                 and abs(qvel) <= self.residual_speed_m_s)
+        self.stable_seconds = self.stable_seconds + dt if quiet and self._previous_quiet else 0.0
+        self._previous_quiet = quiet
+        self.ee_distance_m = ee_distance
+        touching = self.contact_now if target_touching is None else target_touching
+        self.retreated = not touching and ee_distance >= self.retreat_distance_m
+        return self.result()["success"]
+
+    def result(self) -> dict[str, Any]:
+        """Return current scalar evidence; success is not latched across rebounds."""
+        if self.initial_q is None:
+            raise RuntimeError("call reset(q) before result")
+        extension = self._extension(self.q)
+        reached = abs(self.q - self.goal_q) <= self.tolerance_m
+        settled = (reached and abs(self.qvel) <= self.residual_speed_m_s
+                   and self.stable_seconds + 1e-12 >= self.hold_duration_s)
+        success = (self.initial_direction_valid and not self.initially_at_goal
+                   and reached and settled and self.contact_seen and self.retreated)
+        alias = ("open" if self.task_type == "pull_to_distance" else "close") if self.enclosed_drawer else None
+        openness = extension / self._span
+        return {
+            "task_type": self.task_type, "joint_type": self.joint_type,
+            "joint_binding": dict(self.joint_binding) if self.joint_binding is not None else None,
+            "q_closed": self.q_closed, "q_open": self.q_open,
+            "initial_q": self.initial_q, "q": self.q, "qvel": self.qvel, "goal_q": self.goal_q,
+            "distance_m": self.distance_m, "displacement_m": self.displacement_m,
+            "goal_extension_m": self._goal_extension, "extension_m": extension,
+            "opening_fraction": openness,
+            "signed_task_displacement_m": (self.q - self.initial_q) * self._task_sign,
+            "min_extension_m": self.min_extension_m, "max_extension_m": self.max_extension_m,
+            "initially_at_goal": self.initially_at_goal,
+            "initial_direction_valid": self.initial_direction_valid,
+            "target_reached": reached, "settled": settled,
+            "stable_seconds": self.stable_seconds, "elapsed_seconds": self.elapsed_seconds,
+            "contact_seen": self.contact_seen, "contact_now": self.contact_now,
+            "contact_motion_m": self.contact_motion_m,
+            "ee_distance_m": self.ee_distance_m, "retreated": self.retreated,
+            "tolerance_m": self.tolerance_m, "residual_speed_m_s": self.residual_speed_m_s,
+            "hold_duration_s": self.hold_duration_s, "retreat_distance_m": self.retreat_distance_m,
+            "contact_motion_epsilon_m": self.contact_motion_epsilon_m,
+            "openclose_semantic_task": alias,
+            "openclose_reward": (openness if alias == "open" else 1 - openness) if alias else None,
+            "success": bool(success),
+        }
+
+
+# Standard 5
+
+{
+  "actual_policy_class": "GuidedPushPullPolicy",
+  "asset_id": "PP02",
+  "contact_limit_n": 3.0,
+  "contact_motion_epsilon_m": 1e-09,
+  "direction": "pull",
+  "goal_q_m": 0.39,
+  "hold_duration_s": 0.3,
+  "original_trial_kind": "historical",
+  "policy_dt_ms": 66.0,
+  "position_tolerance_m": 0.005,
+  "q_closed_m": 0.0,
+  "q_open_m": 0.52,
+  "residual_speed_m_s": 0.01,
+  "retreat_distance_m": 0.05,
+  "self_contact_limit_n": 3.0,
+  "task_type": "pull_to_distance"
+}
+
+
+# Standard 6
+
+"""Measure robot contact execution, including passive closed-loop mechanisms."""
+
+import mujoco
+import numpy as np
+
+
+class RealControlEpisodeEvidence:
+    def __init__(self, model, metadata, native_initial_state):
+        self.model, self.metadata = model, metadata
+        self.native_initial_state = np.asarray(native_initial_state).copy()
+        self.target_joint = model.joint(metadata["joint_name"]).id
+        self.target_address = int(model.jnt_qposadr[self.target_joint])
+        self.target_geoms = {model.geom(name).id for name in metadata["contact_geoms"]}
+        self.names = [model.geom(i).name or f"geom_{i}" for i in range(model.ngeom)]
+        bodies = [model.body(int(bid)).name or "" for bid in model.geom_bodyid]
+        self.robot = [name.startswith("robot_0/") for name in bodies]
+        self.arm = [is_robot and name not in ("robot_0/base", "robot_0/fr3_link0")
+                    for name, is_robot in zip(bodies, self.robot)]
+        dependent_names = metadata.get("dependent_joint_names", metadata.get("dependent_joints", []))
+        self.dependent = {name: int(model.jnt_qposadr[model.joint(name).id]) for name in dependent_names}
+        device_prefix = metadata["root_body"].rsplit("/", 1)[0] + "/"
+        self.neighbors = {model.joint(i).name or str(i): int(model.jnt_qposadr[i])
+                          for i in range(model.njnt) if i != self.target_joint
+                          and (model.joint(i).name or str(i)) not in self.dependent
+                          and (model.body(int(model.jnt_bodyid[i])).name or "").startswith(device_prefix)}
+        equality_names = metadata.get("connect_equality_names", [])
+        mechanism = metadata.get("mechanism", {})
+        if not equality_names and isinstance(mechanism, dict) and mechanism.get("closure_type") == "connect":
+            equality_names = [mechanism["closure_equality"]]
+        self.equalities = {name: model.equality(name).id for name in equality_names}
+        for name, index in self.equalities.items():
+            if model.eq_type[index] != mujoco.mjtEq.mjEQ_CONNECT:
+                raise ValueError(f"Expected connect equality: {name}")
+        self.force = np.zeros(6)
+
+    def _connect_residual(self, data):
+        return {name: float(np.max(np.abs(data.efc_pos[:data.nefc][
+            (data.efc_type[:data.nefc] == mujoco.mjtConstraint.mjCNSTR_EQUALITY)
+            & (data.efc_id[:data.nefc] == equality_id)]), initial=0.))
+                for name, equality_id in self.equalities.items()}
+
+    def reset(self, data):
+        state = np.empty(mujoco.mj_stateSize(self.model, mujoco.mjtState.mjSTATE_INTEGRATION))
+        mujoco.mj_getState(self.model, data, state, mujoco.mjtState.mjSTATE_INTEGRATION)
+        self.initial_state_equal = bool(np.array_equal(state, self.native_initial_state))
+        if not self.initial_state_equal:
+            raise ValueError("Task reset changed the native sampled integration state")
+        self.initial_q = self.final_q = float(data.qpos[self.target_address])
+        self.neighbor_initial = {name: float(data.qpos[address]) for name, address in self.neighbors.items()}
+        self.neighbor_excursion = dict.fromkeys(self.neighbors, 0.)
+        self.dependent_initial = {name: float(data.qpos[address]) for name, address in self.dependent.items()}
+        self.dependent_final = self.dependent_initial.copy()
+        self.dependent_excursion = dict.fromkeys(self.dependent, 0.)
+        self.connect_initial = self._connect_residual(data)
+        self.connect_final = self.connect_initial.copy()
+        self.connect_peak = self.connect_initial.copy()
+        self.unexpected = {}
+        self.steps, self.finite = 0, True
+
+    def __call__(self, data):
+        self.steps += 1
+        self.final_q = float(data.qpos[self.target_address])
+        self.finite = self.finite and bool(np.isfinite(data.qpos).all() and np.isfinite(data.qvel).all())
+        for name, address in self.neighbors.items():
+            self.neighbor_excursion[name] = max(self.neighbor_excursion[name],
+                                                 abs(float(data.qpos[address]) - self.neighbor_initial[name]))
+        for name, address in self.dependent.items():
+            self.dependent_final[name] = float(data.qpos[address])
+            self.dependent_excursion[name] = max(self.dependent_excursion[name],
+                                                 abs(self.dependent_final[name] - self.dependent_initial[name]))
+        self.connect_final = self._connect_residual(data)
+        for name, value in self.connect_final.items():
+            self.connect_peak[name] = max(value, self.connect_peak[name])
+        for index, contact in enumerate(data.contact):
+            a, b = int(contact.geom1), int(contact.geom2)
+            if contact.efc_address < 0 or a < 0 or b < 0:
+                continue
+            if self.arm[b]:
+                a, b = b, a
+            if not self.arm[a] or self.robot[b] or b in self.target_geoms:
+                continue
+            mujoco.mj_contactForce(self.model, data, index, self.force)
+            normal = float(self.force[0])
+            if normal > .05:
+                key = f"{self.names[a]} / {self.names[b]}"
+                self.unexpected[key] = max(normal, self.unexpected.get(key, 0.))
+
+    def check(self, physical):
+        neutral = float(self.metadata.get("initial_joint_position", self.metadata.get("neutral_position", 0.)))
+        target = float(self.metadata["target_joint_position"])
+        tolerance = float(self.metadata.get("position_tolerance", 1e-5))
+        lower, upper = self.metadata["target_range"]
+        initial_ok = abs(self.initial_q - neutral) <= tolerance
+        final_ok = lower - tolerance <= self.final_q <= upper + tolerance
+        neighbors_ok = max(self.neighbor_excursion.values(), default=0.) <= 1e-5
+        maximum = max(self.unexpected.values(), default=0.)
+        connect_limit = float(self.metadata.get("connect_residual_tolerance_m", .001))
+        connect_max = max(self.connect_peak.values(), default=0.)
+        connect_ok = connect_max <= connect_limit
+        initial = {"joint_position": self.initial_q, "neutral_position": neutral,
+                   "native_integration_state_exactly_equal": self.initial_state_equal,
+                   "dependent_joint_positions": self.dependent_initial,
+                   "connect_residual_m": self.connect_initial}
+        final = {"joint_position": self.final_q, "target_joint_position": target,
+                 "target_range": list(self.metadata["target_range"]),
+                 "target_direction": self.metadata["target_direction"],
+                 "target_fraction": self.metadata["target_fraction"],
+                 "dependent_joint_positions": self.dependent_final,
+                 "connect_residual_m": self.connect_final}
+        safety = {"physics_samples": self.steps, "finite_physics_state": self.finite,
+                  "initial_state_exactly_equal": self.initial_state_equal,
+                  "non_target_joint_max_excursion": self.neighbor_excursion,
+                  "non_target_joint_scope": "other passive controls on the same device, excluding declared closed-loop dependencies",
+                  "non_target_joint_held": neighbors_ok,
+                  "dependent_joint_motion": {name: {"initial": self.dependent_initial[name],
+                      "final": self.dependent_final[name], "max_excursion": excursion}
+                      for name, excursion in self.dependent_excursion.items()},
+                  "connect_residual_max_m_by_equality": self.connect_peak,
+                  "connect_residual_max_m": connect_max,
+                  "connect_residual_limit_m": connect_limit,
+                  "connect_residual_clear": connect_ok,
+                  "connect_residual_source": "mjData.efc_pos equality rows selected by efc_type and efc_id",
+                  "permitted_contact_geoms": sorted(self.metadata["contact_geoms"]),
+                  "non_target_contacts_n": self.unexpected,
+                  "max_non_target_contact_n": maximum, "contact_limit_n": 3.,
+                  "clear": bool(maximum <= 3. and neighbors_ok and connect_ok and self.finite and self.initial_state_equal)}
+        return initial, final, bool(initial_ok and final_ok), safety
+
+
+LeverEpisodeEvidence = RealControlEpisodeEvidence
+
+
+# Standard 7
+
+"""Native, observation-only adapter for passive guided push/pull tasks."""
+
+from collections.abc import Iterable, Mapping
+from typing import Any
+
+import mujoco
+import numpy as np
+
+from molmo_spaces.tasks.control_state import ControlState
+from molmo_spaces.tasks.control_tasks import ControlTask
+from molmo_spaces.tasks.push_pull_state import PushPullState
+from molmo_spaces.tasks.task import BaseMujocoTask
+
+
+class PushPullMuJoCoState:
+    """Feed loaded target contact and every advanced physics step to the verdict.
+
+    Neither construction, reset nor update writes simulation state. In particular,
+    reset records the already initialized passive joint; it cannot initialize it.
+    """
+
+    def __init__(self, model, data, metadata: Mapping[str, Any],
+                 actor_geom_ids: Iterable[int], eef_site_id: int):
+        self.model, self.data = model, data
+        self.asset_id = str(metadata["asset_id"])
+        self.control_type = "push_pull"
+        self.joint_name = str(metadata["joint_name"])
+        self.joint_id = self._name_id(mujoco.mjtObj.mjOBJ_JOINT, self.joint_name)
+        if model.jnt_type[self.joint_id] != mujoco.mjtJoint.mjJNT_SLIDE:
+            raise ValueError("push/pull requires a scalar slide joint")
+        if not model.jnt_limited[self.joint_id]:
+            raise ValueError("push/pull requires authored limited slide travel")
+        self.qpos_adr = int(model.jnt_qposadr[self.joint_id])
+        self.dof_adr = int(model.jnt_dofadr[self.joint_id])
+        self.joint_low, self.joint_high = map(float, model.jnt_range[self.joint_id])
+        endpoints = metadata.get("joint_range", (self.joint_low, self.joint_high))
+        q_closed = float(metadata.get("q_closed", metadata.get("closed_position_m", endpoints[0])))
+        q_open = float(metadata.get("q_open", metadata.get("open_position_m", endpoints[1])))
+        if not np.allclose(sorted((q_closed, q_open)),
+                           (self.joint_low, self.joint_high), rtol=0, atol=1e-9):
+            raise ValueError("closed/open endpoints must match the authored joint limits")
+        for actuator in range(model.nu):
+            if (int(model.actuator_trntype[actuator]) in
+                (int(mujoco.mjtTrn.mjTRN_JOINT), int(mujoco.mjtTrn.mjTRN_JOINTINPARENT))
+                and model.actuator_trnid[actuator, 0] == self.joint_id):
+                raise ValueError("push/pull target must be passive, without a joint actuator")
+
+        names = metadata["contact_geoms"]
+        if isinstance(names, str) or not names:
+            raise ValueError("contact_geoms must be a nonempty sequence of target surfaces")
+        self.contact_geom_ids = frozenset(
+            self._name_id(mujoco.mjtObj.mjOBJ_GEOM, str(name)) for name in names)
+        self.actor_geom_ids = frozenset(int(gid) for gid in actor_geom_ids)
+        if (not self.actor_geom_ids or any(gid < 0 or gid >= model.ngeom
+                                         for gid in self.actor_geom_ids)):
+            raise ValueError("actor_geom_ids must contain valid robot contact surfaces")
+        if self.actor_geom_ids & self.contact_geom_ids:
+            raise ValueError("robot and target contact geoms must be disjoint")
+        # A fixed housing cannot provide manipulation evidence for its slider.
+        joint_body = int(model.jnt_bodyid[self.joint_id])
+        for gid in self.contact_geom_ids:
+            body = int(model.geom_bodyid[gid])
+            while body and body != joint_body:
+                body = int(model.body_parentid[body])
+            if body != joint_body:
+                raise ValueError("target contact surfaces must move with the bound slide")
+        self.eef_site_id = int(eef_site_id)
+        if not 0 <= self.eef_site_id < model.nsite:
+            raise ValueError("eef_site_id must name the robot end effector")
+        self.minimum_contact_force_n = float(metadata.get("minimum_contact_force_n", 1e-8))
+        if not np.isfinite(self.minimum_contact_force_n) or self.minimum_contact_force_n < 0:
+            raise ValueError("minimum contact force must be finite and nonnegative")
+        binding = {"asset_id": self.asset_id, "joint_name": self.joint_name,
+                   "moving_body": model.body(joint_body).name}
+        self.state = PushPullState(
+            q_closed=q_closed, q_open=q_open, task_type=str(metadata["task_type"]),
+            distance_m=metadata.get("distance_m"),
+            displacement_m=metadata.get("displacement_m"),
+            tolerance_m=float(metadata.get("tolerance_m", metadata.get("position_tolerance", .005))),
+            residual_speed_m_s=float(metadata.get("residual_speed_m_s", .01)),
+            hold_duration_s=float(metadata.get("hold_duration_s", metadata.get("hold_duration", .3))),
+            retreat_distance_m=float(metadata.get("retreat_distance_m", metadata.get("retreat_distance", .05))),
+            contact_motion_epsilon_m=float(metadata.get("contact_motion_epsilon_m", 1e-9)),
+            joint_binding=binding, enclosed_drawer=bool(metadata.get("enclosed_drawer", False)),
+        )
+        self.position_tolerance = self.state.tolerance_m
+        self.hold_duration = self.state.hold_duration_s
+        self.retreat_distance = self.state.retreat_distance_m
+        self.reset()
+
+    def _name_id(self, kind, name):
+        result = mujoco.mj_name2id(self.model, kind, name)
+        if result < 0:
+            raise ValueError(f"Missing MuJoCo {kind.name}: {name}")
+        return result
+
+    def reset(self):
+        self.state.reset(float(self.data.qpos[self.qpos_adr]))
+        self._last_time = float(self.data.time)
+        self.contact_steps = 0
+        self.max_contact_force = 0.0
+        self.eef_distance = self._eef_distance()
+        self.state.ee_distance_m = self.eef_distance
+
+    @property
+    def q(self):
+        return self.state.q
+
+    @property
+    def target_q(self):
+        return self.state.goal_q
+
+    @property
+    def target_low(self):
+        return max(self.joint_low, self.target_q - self.position_tolerance)
+
+    @property
+    def target_high(self):
+        return min(self.joint_high, self.target_q + self.position_tolerance)
+
+    @property
+    def target_direction(self):
+        return self.state._task_sign
+
+    @property
+    def stable_seconds(self):
+        return self.state.stable_seconds
+
+    @property
+    def contact_now(self):
+        return self.state.contact_now
+
+    @property
+    def contact_seen(self):
+        return self.state.contact_seen
+
+    def _eef_distance(self):
+        # The primitive surface-distance implementation is shared with controls.
+        return ControlState._eef_distance(self)
+
+    def update(self):
+        now = float(self.data.time)
+        if now < self._last_time:
+            raise ValueError("simulation time moved backwards; reset the push/pull monitor")
+        if now == self._last_time:
+            return self.judge_success()
+        contact_now = False
+        force = np.zeros(6)
+        for i in range(self.data.ncon):
+            contact = self.data.contact[i]
+            a, b = int(contact.geom1), int(contact.geom2)
+            scoped = ((a in self.actor_geom_ids and b in self.contact_geom_ids)
+                      or (b in self.actor_geom_ids and a in self.contact_geom_ids))
+            if not scoped or contact.efc_address < 0:
+                continue
+            mujoco.mj_contactForce(self.model, self.data, i, force)
+            normal_force = max(0.0, float(force[0]))
+            if normal_force > self.minimum_contact_force_n:
+                contact_now = True
+                self.max_contact_force = max(self.max_contact_force, normal_force)
+        self.contact_steps += int(contact_now)
+        self.eef_distance = self._eef_distance()
+        success = self.state.observe(
+            q=float(self.data.qpos[self.qpos_adr]),
+            qvel=float(self.data.qvel[self.dof_adr]), dt=now - self._last_time,
+            target_contact=contact_now, ee_distance=self.eef_distance,
+        )
+        self._last_time = now
+        return success
+
+    def judge_success(self):
+        return bool(self.state.result()["success"])
+
+    def get_info(self):
+        info = self.state.result()
+        binding = info.pop("joint_binding")
+        # All h5 frame rows receive the same flat scalar schema; optional values
+        # are empty strings instead of None or nested dictionaries.
+        info = {key: "" if value is None else value for key, value in info.items()}
+        info.update({f"joint_binding_{key}": str(value) for key, value in binding.items()})
+        info.update(control_type="push_pull", target_q=self.target_q,
+                    target_low=self.target_low, target_high=self.target_high,
+                    target_direction=int(self.target_direction),
+                    joint_low=self.joint_low, joint_high=self.joint_high,
+                    contact_steps=self.contact_steps, max_contact_force=self.max_contact_force,
+                    eef_distance=self.eef_distance, withdrawn=self.state.retreated,
+                    contact_motion=self.state.contact_motion_m,
+                    required_stable_seconds=self.hold_duration)
+        return info
+
+
+class PushPullTask(ControlTask):
+    """A native task whose sole success verdict is ``PushPullState``."""
+
+    control_type = "push_pull"
+
+    def __init__(self, env, exp_config):
+        if getattr(env, "physics_backend_name", "cpu") != "cpu" or env.n_batch != 1:
+            raise ValueError("PushPullTask requires the CPU backend with n_batch=1")
+        if not np.isclose(float(env.current_model.opt.timestep), .001, rtol=0, atol=1e-12):
+            raise ValueError("PushPullTask requires 1 ms physics steps")
+        BaseMujocoTask.__init__(self, env, exp_config)
+        self.physics_observer = None
+        config = exp_config.task_config
+        if config.metadata.get("control_type") != self.control_type:
+            raise ValueError("PushPullTask requires control_type='push_pull'")
+        model = env.current_model
+        actor_geoms = [i for i in range(model.ngeom)
+                       if ((model.geom(i).name or "").startswith(config.actor_geom_prefix)
+                           or (model.body(int(model.geom_bodyid[i])).name or "").startswith(config.actor_geom_prefix))
+                       and (model.geom_contype[i] or model.geom_conaffinity[i])]
+        eef = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_SITE, config.eef_site_name)
+        self.monitor = PushPullMuJoCoState(model, env.current_data, config.metadata, actor_geoms, eef)
+
+    def _apply_action(self, action):
+        actions = [action] if isinstance(action, dict) else action
+        if len(actions) != 1:
+            raise ValueError("PushPullTask expects one robot action")
+        command = dict(actions[0])
+        if command.pop("done", False):
+            self._done_action_received = True
+        self.episode_step_count += 1
+        self.env.current_robot.update_control(command)
+        profiler, observe = self._datagen_profiler, self.physics_observer
+        if profiler is not None:
+            profiler.start("physics_step")
+        try:
+            for _ in range(self._n_ctrl_steps_per_policy * self._n_sim_steps_per_ctrl):
+                # Recompute only robot actuator commands at each physical tick.
+                self.env.current_robot.compute_control()
+                self.env.step(1)
+                self.monitor.update()
+                if observe is not None:
+                    observe(self.env.current_data)
+        finally:
+            if profiler is not None:
+                profiler.end("physics_step")
+        self.last_action = command
+
+    def _target_label(self, language):
+        metadata = self.config.task_config.metadata
+        return str(metadata.get(f"label_{language}") or metadata.get("label")
+                   or ("guided pullout" if language == "en" else "滑动部件"))
+
+    def get_task_description(self):
+        metadata = self.config.task_config.metadata
+        if metadata.get("instruction_en"):
+            return str(metadata["instruction_en"])
+        label = self._target_label("en")
+        if metadata["task_type"] == "push_home":
+            return f"Push the {label} fully home, then release it and withdraw the gripper"
+        distance = float(metadata.get("distance_m", metadata.get("displacement_m")))
+        reference = "from the closed pose" if "distance_m" in metadata else "from its starting pose"
+        return f"Pull the {label} outward by {distance:g} m {reference}, then release it and withdraw the gripper"
+
+    def get_task_description_zh(self):
+        metadata = self.config.task_config.metadata
+        if metadata.get("instruction_zh"):
+            return str(metadata["instruction_zh"])
+        label = self._target_label("zh")
+        if metadata["task_type"] == "push_home":
+            return f"将{label}推回关闭位置，然后松开并撤离夹爪"
+        distance = float(metadata.get("distance_m", metadata.get("displacement_m")))
+        reference = "关闭位置" if "distance_m" in metadata else "起始位置"
+        return f"将{label}从{reference}向外拉出{distance:g}米，然后松开并撤离夹爪"
