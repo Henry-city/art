@@ -1,0 +1,203 @@
+"""Plan a free-space approach and screen the final motion to a push surface."""
+
+import math
+import time
+
+import numpy as np
+from scipy.spatial.transform import Rotation
+
+from molmo_spaces.policy.solvers.object_manipulation.curobo_lever_policy import (
+    CuroboPlanningError,
+    _FrankaMotionGen,
+)
+from molmo_spaces.policy.solvers.object_manipulation.push_pull_policy import GuidedPushPullPolicy
+from molmo_spaces.tasks.push_pull_contact import (
+    ANNOTATED_PUSH_METHOD,
+    annotated_push_contact_allowed,
+    push_contact_actor_point,
+)
+from molmo_spaces.tasks.util_samplers.push_pull_contact import slide_geom_ids
+
+
+class CuroboPushApproachPolicy(GuidedPushPullPolicy):
+    plans_push_approach = True
+    max_approach_queries = 8
+
+    def reset(self):
+        if self.metadata.get("push_method") != ANNOTATED_PUSH_METHOD:
+            raise ValueError("cuRobo push approach requires annotated open-hand push")
+        self._approach_planner = None
+        self.approach_planner_setup_s = 0.
+        self.approach_queries = []
+        self.first_safety_failure_phase = None
+        self._press_path = None
+        super().reset()
+
+    def _prepare_push_attempt(self):
+        self._queried_approaches = set()
+        self._current_queries = 0
+        self._press_path = None
+        if self._approach_planner is not None:
+            self._approach_planner.update_world(permit_contact=False)
+        segments = super()._prepare_push_attempt()
+        if segments is None and self._current_queries:
+            self.failure_reason = "curobo_approach_unplanned"
+        if segments is not None:
+            phase, duration, position, rotation, gripper = segments[1]
+            press_duration = max(duration, self._path_minimum_duration(self._press_path))
+            segments[1] = (phase, press_duration, position, rotation, gripper)
+            self.active_until += press_duration - duration
+        return segments
+
+    @staticmethod
+    def _path_minimum_duration(path):
+        # Smoothstep can traverse the path at 1.5 times its average rate.
+        return 1.5 * (len(path) - 1) * float(np.max(np.abs(np.diff(path, axis=0)))) / .7
+
+    @staticmethod
+    def _sample_path(path, fraction):
+        sample = fraction * (len(path) - 1)
+        index = min(int(sample), len(path) - 2)
+        weight = sample - index
+        return (1 - weight) * path[index] + weight * path[index + 1]
+
+    def _approach_joint_command(self, index, fraction):
+        if not self._retreating and index == 0 and self.push_approach_path is not None:
+            return self._sample_path(self.push_approach_path, fraction)
+        if not self._retreating and self.phase == "press" and self._press_path is not None:
+            # If the original seek timer starts, hold the validated endpoint
+            # until contact or retry. Extending past it would be unplanned.
+            return self._sample_path(self._press_path, fraction) if index == 1 else self._press_path[-1]
+        return super()._approach_joint_command(index, fraction)
+
+    def _press_collision(self, arm, geom):
+        direction = self.axis * self.motion_direction
+        regions = self.task.monitor.push_regions[geom]
+
+        def allow_push(actor, target, contact):
+            if target != geom or actor not in self.push_actors:
+                return False
+            normal = contact.frame[:3] * (1. if target == contact.geom2 else -1.)
+            point = push_contact_actor_point(contact, normal)
+            return annotated_push_contact_allowed(self.scratch, geom, point, normal, direction, regions)
+
+        return self._blocking_arm_contact(arm, allow_push)
+
+    def _prepush_collision(self, arm):
+        # Until press, no part of the arm should touch the slider or scene.
+        # The fixed mount may already touch the floor or support surface.
+        return self._blocking_arm_contact(arm, ignore_mount=True, overlap_tolerance=.0001)
+
+    def _transit_obstruction(self, path):
+        for start, end in zip(path, path[1:]):
+            blocked = self._path_collision(start, end, self._prepush_collision)
+            if blocked is not None:
+                return blocked[1]
+        return None
+
+    def _plan_press(self, start_arm, touch, rotation, geom, receipt):
+        self._scratch_at(start_arm)
+        start = self.scratch.site_xpos[self.ik.site_id].copy()
+        steps = max(1, math.ceil(np.linalg.norm(touch - start) / .005))
+        path = [start_arm]
+        obstruction = self._press_collision(start_arm, geom)
+        if obstruction is not None:
+            receipt.update(status="contact_approach_collision", obstruction=obstruction, contact_fraction=0.)
+            return None
+        for index, position in enumerate(np.linspace(start, touch, steps + 1)[1:], start=1):
+            arm = self.ik.solve(self.scratch, position, rotation, iterations=70)
+            if self.ik.position_error > .003 or self.ik.rotation_error > .04:
+                receipt["status"] = "contact_approach_unreachable"
+                return None
+            # Check the same joint interpolation used by the controller.
+            previous = path[-1]
+            blocked = self._path_collision(previous, arm, lambda q: self._press_collision(q, geom))
+            if blocked is not None:
+                fraction, obstruction = blocked
+                receipt.update(status="contact_approach_collision", obstruction=obstruction,
+                               contact_fraction=float((index - 1 + fraction) / steps))
+                return None
+            path.append(arm)
+        return np.asarray(path)
+
+    def _plan_push_approach(self, targets, rotation, pose_key, prepush_arm):
+        if self._current_queries >= self.max_approach_queries or pose_key in self._queried_approaches:
+            return None
+        self._queried_approaches.add(pose_key)
+        self._current_queries += 1
+        geom, point, _, yaw = pose_key
+        receipt = {"geom": self.model.geom(geom).name, "point_local_m": list(point), "yaw_rad": yaw}
+        self.approach_queries.append(receipt)
+        start = self.data.qpos[self.ik.qadr].copy()
+        start_time = time.monotonic()
+
+        # Reuse the already solved joint pose when the direct route is clear.
+        # Ask cuRobo for a detour only if that route encounters real geometry.
+        path = np.stack((start, prepush_arm))
+        dt = 0.
+        mode = "mujoco_direct"
+        obstruction = self._transit_obstruction(path)
+        if obstruction is not None:
+            mode = "curobo"
+            receipt["direct_obstruction"] = obstruction
+            if self._approach_planner is None:
+                started = time.monotonic()
+                # The actuated slider is not part of the static planning world.
+                # Keep exact fingertip/face checks in _plan_press and live physics.
+                slider = slide_geom_ids(
+                    self.model, self.task.monitor.joint_id, include_explicit_pairs=True,
+                )
+                self._approach_planner = _FrankaMotionGen(self, excluded_geoms=slider)
+                self.approach_planner_setup_s = time.monotonic() - started
+                self._approach_planner.update_world(permit_contact=False)
+            try:
+                path, dt = self._approach_planner.plan(targets[0], rotation)
+            except CuroboPlanningError as error:
+                receipt.update(status=str(error), mode=mode, wall_s=time.monotonic() - start_time)
+                return None
+        receipt.update(mode=mode, wall_s=time.monotonic() - start_time)
+        if not np.allclose(path[0], start, atol=.002, rtol=0.):
+            receipt["status"] = "joint_start_mismatch"
+            return None
+        self._scratch_at(path[-1])
+        position = self.scratch.site_xpos[self.ik.site_id]
+        achieved = self.scratch.site_xmat[self.ik.site_id].reshape(3, 3)
+        if (np.linalg.norm(position - targets[0]) > .002
+                or Rotation.from_matrix(rotation @ achieved.T).magnitude() > .03):
+            receipt["status"] = "prepush_pose_mismatch"
+            return None
+        if mode == "curobo":
+            # The exported obstacle map omits the active slider. Validate the
+            # actual arm path before moving, using the same MuJoCo check above.
+            obstruction = self._transit_obstruction(path)
+            if obstruction is not None:
+                receipt.update(status="prepush_collision", obstruction=obstruction)
+                return None
+        started = time.monotonic()
+        press_path = self._plan_press(path[-1], targets[1], rotation, geom, receipt)
+        receipt["contact_planning_s"] = time.monotonic() - started
+        if press_path is None:
+            return None
+        if not self._annotated_push_poses_reachable(targets[1:], rotation, press_path[-1]):
+            receipt["status"] = "contact_stroke_unreachable_from_planned_pose"
+            return None
+        if len(path) == 1:
+            path = np.repeat(path, 2, axis=0)
+        duration = max(dt * (len(path) - 1), self._path_minimum_duration(path))
+        self._press_path = press_path
+        receipt.update(status="planned", waypoints=len(path), duration_s=duration,
+                       contact_waypoints=len(press_path))
+        return path, duration
+
+    def get_action(self, observation):
+        phase = self.phase
+        action = super().get_action(observation)
+        if self._push_safety_failure and self.first_safety_failure_phase is None:
+            self.first_safety_failure_phase = phase
+        return action
+
+    def get_info(self):
+        return {**super().get_info(), "push_approach_planner": "curobo",
+                "approach_planner_setup_s": self.approach_planner_setup_s,
+                "approach_queries": self.approach_queries,
+                "first_safety_failure_phase": self.first_safety_failure_phase}
