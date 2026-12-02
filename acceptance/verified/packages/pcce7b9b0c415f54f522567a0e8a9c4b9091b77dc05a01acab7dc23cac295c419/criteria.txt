@@ -1,0 +1,877 @@
+# Standard 1
+
+#!/usr/bin/env python3
+"""Button-specific checks; shared file/scene/result checks live in acceptance_common."""
+
+from __future__ import annotations
+
+import math
+import numbers
+
+from acceptance_common import run_cli
+
+
+def _number(value, name):
+    if isinstance(value, bool) or not isinstance(value, numbers.Real):
+        raise ValueError(f"{name} 必须是有限数值，不能是布尔值或字符串")
+    value = float(value)
+    if not math.isfinite(value):
+        raise ValueError(f"{name} 必须是有限数值")
+    return value
+
+
+def _vector(value, name):
+    if not isinstance(value, (list, tuple)) or len(value) != 3:
+        raise ValueError(f"{name} 必须是三个有限数值组成的方向向量")
+    result = [_number(v, name) for v in value]
+    norm = math.sqrt(sum(v * v for v in result))
+    if norm <= 1e-12:
+        raise ValueError(f"{name} 不能是零向量")
+    return [v / norm for v in result]
+
+
+def _dot(a, b):
+    return sum(float(x) * float(y) for x, y in zip(a, b))
+
+
+def _parameters(control):
+    span = control["joint_range"]
+    if not isinstance(span, (list, tuple)) or len(span) != 2:
+        raise ValueError("joint_range 必须是两个有限数值")
+    low, high = [_number(v, "joint_range") for v in span]
+    trigger = _number(control["trigger_position"], "trigger_position")
+    release = _number(control["release_position"], "release_position")
+    motion = _number(control["min_motion"], "min_motion")
+    if not low <= release < trigger <= high:
+        raise ValueError("按钮阈值必须满足 joint_range 下限 <= release_position < trigger_position <= 上限")
+    travel = high - low
+    if travel <= 1e-12 or not 0 < motion <= travel:
+        raise ValueError("按钮必须有非零有效行程，且 0 < min_motion <= 实际行程")
+    # A scale-relative allowance accommodates MuJoCo's soft joint limits. It is
+    # never added to the trigger or release thresholds themselves.
+    limit_tolerance = max(1e-6, travel * 0.01)
+    return low, high, trigger, release, motion, limit_tolerance
+
+
+def _body_vector(ctx, data, vector, body_name):
+    body = ctx.model.body(body_name).id
+    rotation = data.xmat[body].reshape(3, 3)
+    return [sum(float(rotation[row, col]) * vector[col] for col in range(3))
+            for row in range(3)]
+
+
+def _root_vector(ctx, data, vector):
+    root = ctx.control.get("root_body", ctx.asset.get("root_body"))
+    return _body_vector(ctx, data, vector, root)
+
+
+def check_asset(ctx, errors, metrics):
+    """Check the compiled mechanism and an isolated no-input return diagnostic."""
+    low, high, trigger, release, motion, tolerance = _parameters(ctx.control)
+    model, mj, jid, sid = ctx.model, ctx.mujoco, ctx.joint_id, ctx.site_id
+    metrics["button_thresholds_m"] = {
+        "joint_low": low, "joint_high": high, "travel": high - low,
+        "trigger": trigger, "release": release, "min_motion": motion,
+        "soft_limit_tolerance": tolerance,
+    }
+    if not bool(model.jnt_limited[jid]):
+        errors.append("按钮实际 slide 关节必须有限位")
+        return
+    actual_low, actual_high = map(float, model.jnt_range[jid])
+    if not actual_low <= release < trigger <= actual_high:
+        errors.append("触发/释放阈值不在编译后的实际关节限位内")
+        return
+
+    # Allocate independent data: this diagnostic does not alter a user's state
+    # and does not count as contact-driven task execution.
+    data = mj.MjData(model)
+    mj.mj_resetData(model, data)
+    qadr = int(model.jnt_qposadr[jid])
+    vadr = int(model.jnt_dofadr[jid])
+    data.qpos[qadr] = low
+    mj.mj_forward(model, data)
+    p0 = [float(v) for v in data.site_xpos[sid]]
+    axis = [float(v) for v in data.xaxis[jid]]
+
+    if "joint_axis" in ctx.control:
+        declared = _vector(ctx.control["joint_axis"], "joint_axis")
+        if _dot(declared, model.jnt_axis[jid]) < 1 - 1e-6:
+            errors.append("标注 joint_axis 与实际关节局部轴不一致")
+    if "press_axis" in ctx.control:
+        declared = _root_vector(ctx, data, _vector(ctx.control["press_axis"], "press_axis"))
+        if _dot(declared, axis) < 1 - 1e-6:
+            errors.append("标注 press_axis 与按钮实际正向运动不一致（press_axis 按整机根坐标解释）")
+
+    press_frame = ctx.control.get("press_frame", {})
+    normal = press_frame.get("surface_normal", press_frame.get("outward_reference"))
+    reference = ("press_frame.surface_normal" if "surface_normal" in press_frame
+                 else "press_frame.outward_reference")
+    normal_frame = press_frame.get("frame", "asset")
+    if normal is None:
+        frame = str(ctx.asset.get("frame_convention", "")).lower()
+        explicit_z_outward = any(term in frame for term in (
+            "+z outward", "+z toward operator", "+z 向外", "+z朝外", "+z 朝外"))
+        if explicit_z_outward:
+            normal, reference = [0, 0, 1], "frame_convention: +Z outward"
+            normal_frame = "asset"
+    if normal is not None:
+        normal = _vector(normal, reference)
+        if normal_frame == "moving_body_local":
+            outward = _body_vector(ctx, data, normal, ctx.control["moving_body"])
+        else:
+            outward = _root_vector(ctx, data, normal)
+        inward_dot = _dot(axis, outward)
+        metrics["press_direction"] = {"reference": reference,
+                                      "axis_dot_outward": inward_dot,
+                                      "independently_verified": True}
+        if inward_dot >= -1e-6:
+            errors.append("按钮正 q 没有向已标明的面板外法向反方向压入")
+    else:
+        metrics["press_direction"] = {
+            "independently_verified": False,
+            "reason": "缺少可解析的整机外法向；仍需按面板外法向人工复核压入方向",
+        }
+
+    data.qpos[qadr] = high
+    mj.mj_forward(model, data)
+    displacement = [float(data.site_xpos[sid][i]) - p0[i] for i in range(3)]
+    site_error = math.sqrt(sum((displacement[i] - axis[i] * (high - low)) ** 2
+                               for i in range(3)))
+    metrics["press_site_travel_m"] = math.sqrt(sum(v * v for v in displacement))
+    if site_error > max(1e-8, (high - low) * 1e-5):
+        errors.append("press_site 未按实际 slide 行程随按钮帽移动")
+
+    # Starting from a deliberately depressed pose tests only passive rebound.
+    # Actual pressing must be proven by a separate saved --case result.
+    mj.mj_resetData(model, data)
+    depressed = max(trigger, low + 0.9 * (high - low))
+    data.qpos[qadr] = depressed
+    mj.mj_forward(model, data)
+    timestep = _number(float(model.opt.timestep), "model.opt.timestep")
+    if timestep <= 0:
+        raise ValueError("仿真 timestep 必须大于零")
+    duration = 2.0
+    steps = math.ceil(duration / timestep)
+    if steps > 200000:
+        raise ValueError("被动回弹诊断需要超过 200000 步；请用合理的模型 timestep 验收")
+    tail_steps = max(1, math.ceil(0.1 / timestep))
+    tail_min, tail_max = math.inf, -math.inf
+    for step in range(steps):
+        mj.mj_step(model, data)
+        q = _number(float(data.qpos[qadr]), "被动回弹 q")
+        if step >= steps - tail_steps:
+            tail_min, tail_max = min(tail_min, q), max(tail_max, q)
+    final_q = float(data.qpos[qadr])
+    metrics["passive_return_diagnostic"] = {
+        "method": "isolated MjData; intentionally seeded depressed q; zero external input",
+        "counts_as_contact_trial": False,
+        "seeded_q_m": depressed, "duration_s": steps * timestep,
+        "final_q_m": final_q, "final_velocity_m_s": float(data.qvel[vadr]),
+        "last_0_1s_min_q_m": tail_min, "last_0_1s_max_q_m": tail_max,
+    }
+    if tail_max > release:
+        errors.append("被动回弹诊断失败：撤去外力后 2 秒末的 0.1 秒窗口未保持在 release_position 内")
+    if tail_min < actual_low - tolerance:
+        errors.append("被动回弹诊断失败：最终窗口越过实际下限过多，检查弹簧/限位参数")
+
+
+def _check_fixture(ctx, errors, metrics):
+    """Accept latest original-asset fixture records without inventing an XML link."""
+    final, metadata, audit = ctx.final, ctx.metadata, ctx.audit
+    trigger = _number(metadata["trigger_position"], "thresholds.trigger_position")
+    release = _number(metadata["release_position"], "thresholds.release_position")
+    motion = _number(metadata["min_motion"], "thresholds.min_motion")
+    retreat = _number(metadata["retreat_distance"], "thresholds.retreat_distance")
+    initial = _number(final["initial_q"], "physical.final.initial_q")
+    q = _number(final["q"], "physical.final.q")
+    peak = _number(final["peak_q"], "physical.final.peak_q")
+    high = _number(final["target_high"], "physical.final.target_high")
+    contact_motion = _number(final["contact_motion"], "physical.final.contact_motion")
+    if not release < trigger <= high or motion <= 0 or retreat < 0:
+        raise ValueError("fixture 阈值必须满足 release < trigger <= 记录上界，min_motion > 0，retreat_distance >= 0")
+    metrics["button_fixture_m"] = {
+        "scope": "independent saved fixture evidence; model linkage is checked separately",
+        "initial_q": initial, "peak_q": peak, "final_q": q,
+        "recorded_high": high, "trigger": trigger, "release": release,
+        "min_motion": motion, "actual_joint_low": None,
+    }
+    if ctx.control:
+        low, actual_high, static_trigger, static_release, static_motion, tolerance = _parameters(ctx.control)
+        metrics["button_fixture_m"]["actual_joint_low"] = low
+        for key, actual, recorded in (("trigger_position", static_trigger, trigger),
+                                      ("release_position", static_release, release),
+                                      ("min_motion", static_motion, motion),
+                                      ("joint_high", actual_high, high)):
+            if abs(actual - recorded) > 1e-9:
+                errors.append(f"fixture 的 {key} 与关联按钮标注不一致")
+        if min(initial, q) < low - tolerance:
+            errors.append("fixture 初态或最终 q 低于关联按钮实际下限及软限位容差")
+    else:
+        # The record has no independent lower limit. Do not substitute 0 or
+        # release_position as a made-up lower limit for the source mechanism.
+        tolerance = max(1e-6, abs(high - initial) * 0.01)
+    if initial > release:
+        errors.append("fixture 按钮初态不在记录的释放区")
+    if peak < trigger or peak - initial + 1e-12 < motion or contact_motion + 1e-12 < motion:
+        errors.append("fixture 未达到记录的触发阈值或足够的正向接触按压位移")
+    if peak > high + tolerance:
+        errors.append("fixture 按压峰值超过记录上界及软限位容差")
+    if q > release:
+        errors.append("fixture 最终 q 未回到记录的释放阈值内")
+    if abs(_number(final["target_low"], "physical.final.target_low") - trigger) > 1e-9:
+        errors.append("fixture 任务触发下界与 thresholds.trigger_position 不一致")
+    for flag in ("triggered", "released", "withdrawn"):
+        if final[flag] is not True:
+            errors.append(f"fixture 按钮 {flag} 未通过")
+    if final["contact_now"] is not False:
+        errors.append("fixture 结束时仍存在目标接触")
+    if _number(final["eef_distance"], "physical.final.eef_distance") < retreat:
+        errors.append("fixture 夹爪实测撤离距离小于本记录的 retreat_distance")
+    if audit["first_trigger_during_target_robot_contact"] is not True:
+        errors.append("fixture 首次触发时没有同步的机器人与目标承载接触")
+    for key in ("physics_steps", "target_contact_steps", "target_samples"):
+        count = _number(audit[key], "contacts." + key)
+        if count <= 0 or count != int(count):
+            errors.append(f"fixture {key} 必须记录正整数采样数")
+    if _number(audit["peak_pair_normal_force_N"], "contacts.peak_pair_normal_force_N") <= 1e-8:
+        errors.append("fixture 未记录到机器人与目标的承载接触力")
+    if _number(audit["non_target_asset_or_environment_samples"], "contacts.non_target_asset_or_environment_samples") != 0:
+        errors.append("fixture 机器人碰到了外壳、相邻控件或环境")
+    for key in ("max_target_actuator_force_N", "max_target_applied_generalized_force_N",
+                "max_asset_applied_body_force_or_torque"):
+        force = _number(audit[key], "contacts." + key)
+        if not 0 <= force <= 1e-10:
+            errors.append(f"fixture {key} 非零或无效，不能认定为纯机器人接触驱动")
+    for key in ("other_actuator_commands", "other_joint_motion"):
+        if not isinstance(audit[key], list):
+            raise ValueError(f"contacts.{key} 必须是列表")
+    for row in audit["other_actuator_commands"]:
+        command = _number(row["max_absolute_command"], "other_actuator_commands.max_absolute_command")
+        if not 0 <= command <= 1e-10:
+            errors.append("fixture 非目标资产 actuator 存在控制命令")
+    for row in audit["other_joint_motion"]:
+        movement = _number(row["max_absolute_motion"], "other_joint_motion.max_absolute_motion")
+        allowed = _number(row["tolerance"], "other_joint_motion.tolerance")
+        if not 0 <= movement <= allowed:
+            errors.append("fixture 相邻关节运动超过其记录容差")
+    observed_stroke = _number(audit["maximum_stroke_observed_in_contact_m"],
+                              "contacts.maximum_stroke_observed_in_contact_m")
+    if observed_stroke + 1e-9 < motion:
+        errors.append("fixture 承载接触期间的实测行程未达到本按钮 min_motion")
+    metrics["maximum_stroke_observed_in_contact_m"] = observed_stroke
+    if "maximum_contiguous_contact_stroke_m" in audit:
+        metrics["maximum_contiguous_contact_stroke_m"] = _number(
+            audit["maximum_contiguous_contact_stroke_m"],
+            "contacts.maximum_contiguous_contact_stroke_m")
+    metrics["first_trigger_during_target_robot_contact"] = audit["first_trigger_during_target_robot_contact"]
+
+
+def check_case(ctx, errors, metrics):
+    """Check saved physical press/release evidence against this asset's values."""
+    if ctx.final["contact_seen"] is not True:
+        errors.append("按钮试跑未记录机器人与目标的实际接触")
+    if _number(ctx.final["contact_steps"], "final.contact_steps") <= 0:
+        errors.append("按钮试跑目标接触步数必须大于零")
+    if _number(ctx.final["max_contact_force"], "final.max_contact_force") <= 1e-8:
+        errors.append("按钮试跑未记录到有效目标接触力")
+    if getattr(ctx, "mode", None) == "fixture":
+        _check_fixture(ctx, errors, metrics)
+        return
+    control = ctx.control or ctx.metadata
+    low, high, trigger, release, motion, tolerance = _parameters(control)
+    metadata = getattr(ctx, "metadata", {})
+    for key, expected in (("trigger_position", trigger), ("release_position", release),
+                          ("min_motion", motion)):
+        if key in metadata and abs(_number(metadata[key], "plan metadata." + key) - expected) > 1e-9:
+            errors.append(f"试跑 plan 的 {key} 与待验按钮标注不一致")
+    final = ctx.final
+    initial = _number(final["initial_q"], "final.initial_q")
+    q = _number(final["q"], "final.q")
+    peak = _number(final["peak_q"], "final.peak_q")
+    contact_motion = _number(final["contact_motion"], "final.contact_motion")
+    metrics["button_trial_m"] = {"initial_q": initial, "peak_q": peak,
+                                  "final_q": q, "contact_motion": contact_motion}
+    if not low - tolerance <= initial <= release:
+        errors.append("按钮试跑初态未处于实际限位内的释放区")
+    if peak < trigger:
+        errors.append("按钮试跑峰值未越过该资产的 trigger_position")
+    if peak - initial + 1e-12 < motion or contact_motion + 1e-12 < motion:
+        errors.append("按钮试跑缺少满足 min_motion 的正向按压/接触驱动位移")
+    if peak > high + tolerance:
+        errors.append("按钮试跑峰值超过实际限位及 1% 行程的软限位容差")
+    if not low - tolerance <= q <= release:
+        errors.append("按钮试跑最终位置未回到该资产的释放区")
+    for flag, message in (
+        ("triggered", "按钮试跑未触发"),
+        ("released", "按钮试跑未完成释放"),
+        ("withdrawn", "按钮试跑夹爪未完成撤离"),
+    ):
+        if final[flag] is not True:
+            errors.append(message)
+    if final["contact_now"] is not False:
+        errors.append("按钮试跑结束时仍有目标接触，不能认定为松开并撤离")
+    retreat = _number(control["retreat_distance"], "retreat_distance")
+    if _number(final["eef_distance"], "final.eef_distance") < retreat:
+        errors.append("按钮试跑夹爪实测撤离距离小于该资产的 retreat_distance")
+    for key, expected in (("target_low", trigger), ("target_high", high)):
+        if key in final and abs(_number(final[key], "final." + key) - expected) > 1e-9:
+            errors.append(f"试跑 {key} 与此按钮的触发阈值/实际关节上限不一致")
+
+    # A press-and-release episode has one event. Standalone mechanical results
+    # may have no appliance state; do not invent a semantic state for those.
+    initial_state, final_state = ctx.case.get("state_initial"), ctx.case.get("state_final")
+    if initial_state is not None or final_state is not None:
+        if not isinstance(initial_state, dict) or not isinstance(final_state, dict):
+            raise ValueError("整机按钮试跑必须同时给出 state_initial 与 state_final")
+        before = _number(initial_state["press_count"], "state_initial.press_count")
+        after = _number(final_state["press_count"], "state_final.press_count")
+        if before != int(before) or after != int(after) or before < 0 or after - before != 1:
+            errors.append("整机按钮试跑必须恰好新增一次按压事件（press_count 增量为 1）")
+        if final_state["button_latched"] is not False:
+            errors.append("按钮最终仍被锁定为按下状态，未恢复可再次触发状态")
+        state_q = _number(final_state["button_position"], "state_final.button_position")
+        if abs(state_q - q) > 1e-9:
+            errors.append("整机状态中的按钮位置与物理最终 q 不一致")
+        metrics["press_count_delta"] = after - before
+
+
+if __name__ == "__main__":
+    raise SystemExit(run_cli("button", check_asset, check_case))
+
+
+# Standard 2
+
+"""Contact-grounded control task state, independent of environment/task adapters.
+
+Call ``update`` after every physics step.  This class observes MuJoCo state; it
+never writes qpos, controls, model parameters, or the simulation clock.
+"""
+
+from collections.abc import Iterable, Mapping, Sequence
+from typing import Any
+
+import mujoco
+import numpy as np
+
+
+class ControlState:
+    """Judge physical button, knob, and lever interactions and withdrawal.
+
+    Metadata has ``asset_id``, ``control_type`` (``button``, ``knob``, or ``lever``), and
+    ``contact_geoms`` (names of the moving surfaces). ``joint_name`` defaults to
+    ``${asset_id}_joint``. Buttons may specify ``trigger_position`` and
+    ``release_position``; knobs need ``target_range`` here or in metadata.
+    Optional knob ``angle_degrees`` is a signed change from the position recorded
+    by ``reset``; its nominal endpoint must lie in ``target_range``. The hinge
+    axis points outward from the knob face, so a negative angle means clockwise
+    when looking at that face. Labels never affect the physical verdict.
+    Optional ``min_motion`` and ``retreat_distance`` are in joint units and
+    metres, respectively. Multiple actor geoms and target geoms are supported.
+    Levers use a limited hinge or slide, an absolute ``joint_range`` matching
+    the model, and ``neutral_position`` (default: range midpoint). Their signed
+    ``target_direction`` and ``target_fraction`` (half or full) select travel
+    from that recorded neutral to one mechanical endpoint. Reset must begin at
+    neutral; changing the initial q never redefines the requested stroke.
+    ``target_range`` brackets the nominal endpoint and ``hold_duration`` defaults
+    to 0.1 seconds continuously in range before release. Withdrawal remains an
+    observation; ``lever_require_withdrawal=True`` restores the legacy distance
+    gate for explicit historical replay.
+    """
+
+    def __init__(
+        self,
+        model: mujoco.MjModel,
+        data: mujoco.MjData,
+        metadata: Mapping[str, Any],
+        actor_geom_ids: Iterable[int],
+        eef_site_id: int,
+        target_range: Sequence[float] | None = None,
+    ) -> None:
+        self.model = model
+        self.data = data
+        self.asset_id = str(metadata["asset_id"])
+        self.control_type = str(metadata["control_type"])
+        if self.control_type not in ("button", "knob", "lever"):
+            raise ValueError("control_type must be 'button', 'knob', or 'lever'")
+
+        joint_name = str(metadata.get("joint_name", f"{self.asset_id}_joint"))
+        self.joint_id = self._name_id(mujoco.mjtObj.mjOBJ_JOINT, joint_name)
+        joint_type = int(self.model.jnt_type[self.joint_id])
+        if self.control_type == "lever":
+            if joint_type not in (mujoco.mjtJoint.mjJNT_SLIDE, mujoco.mjtJoint.mjJNT_HINGE):
+                raise ValueError("lever requires a scalar hinge or slide joint")
+        else:
+            expected = (
+                mujoco.mjtJoint.mjJNT_SLIDE
+                if self.control_type == "button"
+                else mujoco.mjtJoint.mjJNT_HINGE
+            )
+            if joint_type != expected:
+                raise ValueError(f"{self.control_type} requires a scalar {expected.name} joint")
+        self.qpos_adr = int(self.model.jnt_qposadr[self.joint_id])
+
+        contact_names = metadata["contact_geoms"]
+        if isinstance(contact_names, str) or not contact_names:
+            raise ValueError("contact_geoms must be a nonempty sequence of geom names")
+        self.contact_geom_ids = frozenset(
+            self._name_id(mujoco.mjtObj.mjOBJ_GEOM, str(name)) for name in contact_names
+        )
+        self.actor_geom_ids = frozenset(int(gid) for gid in actor_geom_ids)
+        if not self.actor_geom_ids or any(
+            gid < 0 or gid >= self.model.ngeom for gid in self.actor_geom_ids
+        ):
+            raise ValueError("actor_geom_ids must contain valid actor geom ids")
+        if self.actor_geom_ids & self.contact_geom_ids:
+            raise ValueError("actor and target contact geoms must be disjoint")
+        self.eef_site_id = int(eef_site_id)
+        if not 0 <= self.eef_site_id < self.model.nsite:
+            raise ValueError("eef_site_id must be a valid site id")
+
+        self.retreat_distance = float(metadata.get("retreat_distance", 0.012))
+        if not np.isfinite(self.retreat_distance) or self.retreat_distance < 0:
+            raise ValueError("retreat_distance must be finite and nonnegative")
+        self.lever_require_withdrawal = bool(metadata.get("lever_require_withdrawal", False))
+
+        self.angle_degrees: float | None = None
+
+        if self.control_type == "button":
+            low, high = map(float, self.model.jnt_range[self.joint_id])
+            if not self.model.jnt_limited[self.joint_id] or high <= low:
+                raise ValueError("button requires an ordered, limited joint range")
+            self.trigger_position = float(
+                metadata.get("trigger_position", low + 0.75 * (high - low))
+            )
+            self.release_position = float(
+                metadata.get("release_position", low + 0.2 * (high - low))
+            )
+            if not (
+                np.isfinite([self.trigger_position, self.release_position]).all()
+                and low <= self.release_position < self.trigger_position <= high
+            ):
+                raise ValueError(
+                    "button positions must satisfy range low <= release < trigger <= high"
+                )
+            self.target_low, self.target_high = self.trigger_position, high
+            default_motion = 0.1 * (self.trigger_position - self.release_position)
+        else:
+            chosen_range = (
+                target_range if target_range is not None else metadata.get("target_range")
+            )
+            target = np.asarray(chosen_range, dtype=float)
+            if target.shape != (2,) or not np.isfinite(target).all() or target[1] < target[0]:
+                raise ValueError(
+                    f"{self.control_type} target_range must contain two finite ordered positions"
+                )
+            self.target_low, self.target_high = map(float, target)
+            if self.control_type == "lever":
+                self._configure_lever(metadata)
+                default_motion = 0.1 * abs(self.target_q - self.neutral_position)
+            else:
+                angle = metadata.get("angle_degrees")
+                if angle is not None:
+                    self.angle_degrees = float(angle)
+                    if not np.isfinite(self.angle_degrees) or self.angle_degrees == 0:
+                        raise ValueError("knob angle_degrees must be finite and nonzero")
+                default_motion = 0.03
+        self.min_motion = float(metadata.get("min_motion", default_motion))
+        if not np.isfinite(self.min_motion) or self.min_motion <= 0:
+            raise ValueError("min_motion must be finite and positive")
+        if self.control_type == "lever" and self.min_motion > abs(
+            self.target_q - self.neutral_position
+        ) + self.position_tolerance:
+            raise ValueError("lever min_motion must not exceed the requested travel")
+        self.reset()
+
+    def _configure_lever(self, metadata: Mapping[str, Any]) -> None:
+        joint_range = np.asarray(metadata.get("joint_range"), dtype=float)
+        if (
+            joint_range.shape != (2,)
+            or not np.isfinite(joint_range).all()
+            or joint_range[1] <= joint_range[0]
+            or not self.model.jnt_limited[self.joint_id]
+        ):
+            raise ValueError("lever requires a finite ordered, limited joint_range")
+        self.joint_low, self.joint_high = map(float, joint_range)
+        self.position_tolerance = float(metadata.get("position_tolerance", 1e-5))
+        if not np.isfinite(self.position_tolerance) or self.position_tolerance < 0:
+            raise ValueError("lever position_tolerance must be finite and nonnegative")
+        if not np.allclose(
+            joint_range, self.model.jnt_range[self.joint_id],
+            rtol=0, atol=max(self.position_tolerance, 1e-9),
+        ):
+            raise ValueError("lever joint_range must match the model joint limits")
+        self.neutral_position = float(metadata.get("neutral_position", np.mean(joint_range)))
+        if not np.isfinite(self.neutral_position) or not (
+            self.joint_low <= self.neutral_position <= self.joint_high
+        ):
+            raise ValueError("lever neutral_position must lie inside joint_range")
+        self.target_direction = float(metadata.get("target_direction", float("nan")))
+        if self.target_direction not in (-1, 1):
+            raise ValueError("lever target_direction must be +1 or -1")
+        self.target_fraction = float(metadata.get("target_fraction", float("nan")))
+        if self.target_fraction not in (0.5, 1.0):
+            raise ValueError("lever target_fraction must be 0.5 (half) or 1 (full)")
+        for key, requested, allowed in (
+            ("supported_target_fractions", self.target_fraction, (0.5, 1.0)),
+            ("supported_target_directions", self.target_direction, (-1.0, 1.0)),
+        ):
+            if key in metadata:
+                supported = np.asarray(metadata[key], dtype=float)
+                if (
+                    supported.ndim != 1 or not supported.size
+                    or not np.isfinite(supported).all()
+                    or not np.isin(supported, allowed).all()
+                ):
+                    raise ValueError(f"lever {key} must be a nonempty subset of {allowed}")
+                if requested not in supported:
+                    raise ValueError(f"lever requested target is not in {key}")
+        self.direction_endpoint = (
+            self.joint_high if self.target_direction > 0 else self.joint_low
+        )
+        if abs(self.direction_endpoint - self.neutral_position) <= self.position_tolerance:
+            raise ValueError("lever target_direction must have positive available travel from neutral")
+        self.target_q = self.neutral_position + self.target_fraction * (
+            self.direction_endpoint - self.neutral_position
+        )
+        tolerance = self.position_tolerance
+        if not (
+            self.joint_low - tolerance <= self.target_low <= self.target_high
+            <= self.joint_high + tolerance
+        ):
+            raise ValueError("lever target_range must lie inside joint_range")
+        if not self.target_low - tolerance <= self.target_q <= self.target_high + tolerance:
+            raise ValueError("lever target_range must contain the requested fractional travel")
+        if self.target_low - tolerance <= self.neutral_position <= self.target_high + tolerance:
+            raise ValueError("lever target_range must exclude neutral_position")
+        self.hold_duration = float(metadata.get("hold_duration", 0.1))
+        if not np.isfinite(self.hold_duration) or self.hold_duration <= 0:
+            raise ValueError("lever hold_duration must be finite and positive")
+
+    def _name_id(self, kind: mujoco.mjtObj, name: str) -> int:
+        object_id = mujoco.mj_name2id(self.model, kind, name)
+        if object_id < 0:
+            raise ValueError(f"MuJoCo {kind.name} is missing: {name}")
+        return object_id
+
+    def reset(self) -> None:
+        """Clear episode evidence and record the current q, without moving it."""
+        self.q = float(self.data.qpos[self.qpos_adr])
+        if not np.isfinite(self.q):
+            raise ValueError("control joint position must be finite")
+        self.initial_q = self.peak_q = self.q
+        if self.control_type == "lever":
+            if not self.joint_low - self.position_tolerance <= self.q <= self.joint_high + self.position_tolerance:
+                raise ValueError("lever initial joint position must lie inside joint_range")
+            if abs(self.q - self.neutral_position) > self.position_tolerance:
+                raise ValueError("lever reset must begin at recorded neutral_position")
+        if self.angle_degrees is not None:
+            self.target_q = self.initial_q + float(np.deg2rad(self.angle_degrees))
+            if not self.target_low - 1e-9 <= self.target_q <= self.target_high + 1e-9:
+                raise ValueError(
+                    "knob target_range must contain reset q + radians(angle_degrees)"
+                )
+        self.contact_seen = self.contact_now = False
+        self.contact_steps = 0
+        self.contact_motion = self.max_contact_force = 0.0
+        self.triggered = self.released = False
+        self.stable_seconds = 0.0
+        self._in_target_since: float | None = None
+        self._contact_origin: float | None = None
+        self._press_origin: float | None = None
+        self._last_time = float(self.data.time)
+        self.eef_distance = self._eef_distance()
+        self.geometric_withdrawn = self.eef_distance >= self.retreat_distance
+        self.withdrawn = self.geometric_withdrawn
+
+    def update(self) -> bool:
+        """Consume one advanced physics state and return current success.
+
+        Repeated calls at the same simulation time are harmless. Only a solver
+        contact with positive normal force counts, excluding proximity contacts
+        generated solely by a geom margin or gap.
+        """
+        now = float(self.data.time)
+        if now < self._last_time:
+            raise ValueError("simulation time moved backwards; call ControlState.reset()")
+        if now == self._last_time:
+            return self.judge_success()
+
+        previous_q = self.q
+        self.q = float(self.data.qpos[self.qpos_adr])
+        if not np.isfinite(self.q):
+            raise ValueError("control joint position must be finite")
+        self.peak_q = max(self.peak_q, self.q)
+        self.contact_now = False
+        force = np.zeros(6)
+        for i in range(self.data.ncon):
+            contact = self.data.contact[i]
+            a, b = int(contact.geom1), int(contact.geom2)
+            scoped = (
+                a in self.contact_geom_ids and b in self.actor_geom_ids
+            ) or (
+                b in self.contact_geom_ids and a in self.actor_geom_ids
+            )
+            if not scoped or contact.efc_address < 0:
+                continue
+            mujoco.mj_contactForce(self.model, self.data, i, force)
+            normal_force = max(0.0, float(force[0]))
+            if normal_force <= 1e-8:
+                continue
+            self.contact_now = True
+            self.max_contact_force = max(self.max_contact_force, normal_force)
+        if self.contact_now:
+            self.contact_steps += 1
+            if not self.contact_seen:
+                # Include the contact-producing step, whose q is already advanced.
+                self._contact_origin = self._press_origin = previous_q
+            self.contact_seen = True
+
+        if self.contact_seen:
+            self.contact_motion = max(self.contact_motion, abs(self.q - self._contact_origin))
+            self._press_origin = min(self._press_origin, self.q)
+            if self.control_type == "button":
+                if (
+                    self.q >= self.trigger_position
+                    and self.q - self._press_origin >= self.min_motion
+                ):
+                    self.triggered = True
+                self.released = self.triggered and self.q <= self.release_position
+            elif self.control_type == "knob" and (
+                self.contact_motion >= self.min_motion
+                and self._knob_in_target()
+            ):
+                self.triggered = True
+        if self.control_type == "lever":
+            # Holding is continuous physical time, not a count of API calls.
+            if (
+                self.contact_seen
+                and self.contact_motion >= self.min_motion
+                and self._lever_in_target()
+            ):
+                if self._in_target_since is None:
+                    self._in_target_since = now
+                self.stable_seconds = now - self._in_target_since
+                if self.stable_seconds + 1e-12 >= self.hold_duration:
+                    self.triggered = True
+            else:
+                self._in_target_since = None
+                self.stable_seconds = 0.0
+            self.released = self.triggered and not self.contact_now
+        self.eef_distance = self._eef_distance()
+        self.geometric_withdrawn = self.eef_distance >= self.retreat_distance
+        self.withdrawn = not self.contact_now and self.geometric_withdrawn
+        self._last_time = now
+        return self.judge_success()
+
+    def judge_success(self) -> bool:
+        if self.control_type == "button":
+            return bool(self.triggered and self.released and self.withdrawn)
+        if self.control_type == "lever":
+            return bool(
+                self.triggered
+                and self._lever_in_target()
+                and self.stable_seconds + 1e-12 >= self.hold_duration
+                and self.released
+                and (not self.lever_require_withdrawal or self.withdrawn)
+            )
+        return bool(
+            self.triggered
+            and self._knob_in_target()
+            and self.withdrawn
+        )
+
+    def _knob_in_target(self) -> bool:
+        if not self.target_low <= self.q <= self.target_high:
+            return False
+        if self.angle_degrees is None:
+            return True
+        # Even a loose target bracket must require motion in the instructed
+        # direction relative to the actual reset state, never a fixed zero.
+        signed_motion = (self.q - self.initial_q) * np.sign(self.angle_degrees)
+        return bool(signed_motion >= self.min_motion)
+
+    def _lever_in_target(self) -> bool:
+        return bool(
+            self.target_low - self.position_tolerance <= self.q
+            <= self.target_high + self.position_tolerance
+            and (self.q - self.initial_q) * self.target_direction >= self.min_motion
+        )
+
+    def get_info(self) -> dict[str, float | int | bool]:
+        """Return compact scalar evidence suitable for rollout JSON records."""
+        info = {
+            "q": self.q,
+            "initial_q": self.initial_q,
+            "peak_q": self.peak_q,
+            "target_low": self.target_low,
+            "target_high": self.target_high,
+            "contact_seen": self.contact_seen,
+            "contact_now": self.contact_now,
+            "contact_steps": self.contact_steps,
+            "contact_motion": self.contact_motion,
+            "max_contact_force": self.max_contact_force,
+            "triggered": self.triggered,
+            "released": self.released,
+            "withdrawn": self.withdrawn,
+            "geometric_withdrawn": self.geometric_withdrawn,
+            "eef_distance": self.eef_distance,
+            "success": self.judge_success(),
+        }
+        if self.angle_degrees is not None:
+            info.update(
+                requested_angle_degrees=self.angle_degrees,
+                delta_angle_degrees=float(np.rad2deg(self.q - self.initial_q)),
+                target_q=self.target_q,
+            )
+        if self.control_type == "lever":
+            info.update(
+                neutral_position=self.neutral_position,
+                target_q=self.target_q,
+                target_direction=int(self.target_direction),
+                target_fraction=self.target_fraction,
+                signed_travel_fraction=(self.q - self.neutral_position) / abs(
+                    self.direction_endpoint - self.neutral_position
+                ),
+                stable_seconds=self.stable_seconds,
+                required_stable_seconds=self.hold_duration,
+                lever_require_withdrawal=self.lever_require_withdrawal,
+            )
+        return info
+
+    def _eef_distance(self) -> float:
+        """Minimum site-to-target surface distance, clamped to zero inside.
+
+        The control assets use primitives. Other geom types use their enclosing
+        sphere, which conservatively requires withdrawal beyond the whole geom.
+        """
+        point = self.data.site_xpos[self.eef_site_id]
+        distances = []
+        for gid in self.contact_geom_ids:
+            local = self.data.geom_xmat[gid].reshape(3, 3).T @ (point - self.data.geom_xpos[gid])
+            size = self.model.geom_size[gid]
+            kind = self.model.geom_type[gid]
+            if kind == mujoco.mjtGeom.mjGEOM_SPHERE:
+                distance = np.linalg.norm(local) - size[0]
+            elif kind == mujoco.mjtGeom.mjGEOM_BOX:
+                outside = np.abs(local) - size
+                distance = np.linalg.norm(np.maximum(outside, 0)) + min(float(np.max(outside)), 0)
+            elif kind == mujoco.mjtGeom.mjGEOM_CAPSULE:
+                local[2] -= np.clip(local[2], -size[1], size[1])
+                distance = np.linalg.norm(local) - size[0]
+            elif kind == mujoco.mjtGeom.mjGEOM_CYLINDER:
+                outside = np.array([np.linalg.norm(local[:2]) - size[0], abs(local[2]) - size[1]])
+                distance = np.linalg.norm(np.maximum(outside, 0)) + min(float(np.max(outside)), 0)
+            elif kind == mujoco.mjtGeom.mjGEOM_PLANE:
+                distance = abs(local[2])
+            else:
+                distance = np.linalg.norm(local) - self.model.geom_rbound[gid]
+            distances.append(max(0.0, float(distance)))
+        return min(distances)
+
+
+# Standard 3
+
+"""Evaluate the recorded button result and per-physics-step audit.
+
+The original criteria.check_case and ControlState implementations accompany
+this file. Input metadata contains the source asset's runtime thresholds.
+The additional stable success check uses the saved native monitor samples.
+"""
+import argparse
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+import h5py
+import numpy as np
+
+import criteria
+
+
+def evaluate(episode):
+    episode = Path(episode)
+    result = json.loads((episode / 'result.json').read_text())
+    metadata = json.loads((episode / 'metadata.json').read_text())
+    validation = json.loads((episode / 'validation.json').read_text())
+    errors, metrics = [], {}
+    criteria.check_case(SimpleNamespace(final=result['final'], control=metadata,
+                                       metadata=metadata, case=result), errors, metrics)
+    audit = validation['audit']
+    if not result['success']:
+        errors.append('native_task_failed')
+    if result['target_has_actuator']:
+        errors.append('active_target_actuator_present')
+    if not audit['first_trigger_during_target_robot_contact']:
+        errors.append('trigger_requires_simultaneous_robot_target_contact')
+    if audit['non_target_asset_or_environment_samples']:
+        errors.append('unexpected_asset_or_environment_contact')
+    force_keys = ['max_target_actuator_force_N',
+                  'max_target_applied_generalized_force_N',
+                  'max_asset_applied_body_force_or_torque']
+    if any(audit[key] > 1e-10 for key in force_keys):
+        errors.append('target_assistance_force')
+    with h5py.File(episode / 'episode.h5') as h:
+        c = h['traj_0/control']
+        stable = c['success'][:].astype(bool) & ~c['contact_now'][:].astype(bool)
+        bad = np.flatnonzero(~stable)
+        first = int(bad[-1] + 1) if len(bad) else 0
+        hold = float(c['time'][-1] - c['time'][first]) if first < len(stable) else 0.0
+    if hold < 0.3 - 1e-9:
+        errors.append('released_withdrawn_success_hold_below_0.3s')
+    metrics['stable_released_withdrawn_success_s'] = hold
+    metrics['runtime_thresholds'] = {key: metadata[key] for key in
+                                   ['joint_range', 'trigger_position', 'release_position',
+                                    'min_motion', 'retreat_distance']}
+    return {'passed': not errors, 'errors': errors, 'metrics': metrics}
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--episode', required=True)
+    parser.add_argument('--output')
+    args = parser.parse_args()
+    verdict = evaluate(args.episode)
+    rendered = json.dumps(verdict, indent=2, allow_nan=False) + '\n'
+    if args.output:
+        Path(args.output).write_text(rendered)
+    print(rendered, end='')
+    raise SystemExit(0 if verdict['passed'] else 1)
+
+
+# Standard 4
+
+{
+  "asset_id": "schneider_marche_station",
+  "control_id": "schneider_marche_station_button_01",
+  "policy": "ButtonPressPolicy",
+  "physics": "MuJoCo 3.17.0 CPU",
+  "physics_dt_seconds": 0.001,
+  "policy_dt_seconds": 0.02,
+  "thresholds": {
+    "joint_range": [
+      0,
+      0.008
+    ],
+    "trigger_position": 0.0065,
+    "release_position": 0.0015,
+    "min_motion": 0.0065,
+    "retreat_distance": 0.05
+  },
+  "additional_checks": {
+    "first_trigger_during_robot_target_contact": true,
+    "non_target_contact_samples_allowed": 0,
+    "max_target_assistance_N": 1e-10,
+    "released_withdrawn_hold_min_s": 0.3
+  },
+  "measured": {
+    "peak_q_m": 0.006617752460025608,
+    "contact_motion_m": 0.006617752460025608,
+    "final_q_m": 2.7228219678932126e-19,
+    "contact_steps": 584,
+    "max_target_pair_force_N": 1.256591847501862,
+    "eef_retreat_m": 0.12981665067050074,
+    "released_withdrawn_hold_s": 0.9400000000002517
+  },
+  "scope": "One local simulation episode of a wall-mounted original device, starting from a solved pregrasp. Shoulder and wrist displays replay the same successful recorded full states. Static GLB shows converted gray visual materials.",
+  "source_adapter": "A source zero-target affine spring drive becomes a native passive spring/damper with the same instantaneous force law. The press site frame is inverted at the same position. Source geometry, mass, inertia, joint axis and limits are retained. Integrator treatment of damping can differ."
+}

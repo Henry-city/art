@@ -1,0 +1,138 @@
+{
+  "schema_version": 2,
+  "as_of": "2026-12-03",
+  "unit": "unique_whole_asset_or_scene",
+  "counting_basis": "first_received_unique_assets",
+  "categories": [
+    {
+      "key": "push_pull",
+      "label": "推拉"
+    },
+    {
+      "key": "button",
+      "label": "纯按钮整机"
+    },
+    {
+      "key": "knob",
+      "label": "纯旋钮整机"
+    },
+    {
+      "key": "button_knob",
+      "label": "按钮与旋钮混合整机"
+    },
+    {
+      "key": "pour",
+      "label": "倾倒"
+    },
+    {
+      "key": "shake",
+      "label": "摇晃"
+    },
+    {
+      "key": "stir",
+      "label": "搅拌"
+    },
+    {
+      "key": "lid",
+      "label": "盖子"
+    }
+  ],
+  "days": [
+    {
+      "receipt_date": "2026-12-01",
+      "production_date": null,
+      "received": 401,
+      "cumulative_unique": 401,
+      "categories": [
+        {
+          "category": "push_pull",
+          "received": 151,
+          "acceptance": {
+            "status": "unregistered",
+            "passed": null,
+            "failed": null,
+            "pending": null
+          }
+        },
+        {
+          "category": "button",
+          "received": 158,
+          "acceptance": {
+            "status": "partial",
+            "passed": 1,
+            "failed": null,
+            "pending": null
+          }
+        },
+        {
+          "category": "knob",
+          "received": 86,
+          "acceptance": {
+            "status": "partial",
+            "passed": 86,
+            "failed": null,
+            "pending": null
+          }
+        },
+        {
+          "category": "button_knob",
+          "received": 6,
+          "acceptance": {
+            "status": "partial",
+            "passed": 6,
+            "failed": null,
+            "pending": null
+          }
+        }
+      ]
+    },
+    {
+      "receipt_date": "2026-12-02",
+      "production_date": null,
+      "received": 266,
+      "cumulative_unique": 667,
+      "categories": [
+        {
+          "category": "pour",
+          "received": 67,
+          "acceptance": {
+            "status": "unregistered",
+            "passed": null,
+            "failed": null,
+            "pending": null
+          }
+        },
+        {
+          "category": "shake",
+          "received": 67,
+          "acceptance": {
+            "status": "unregistered",
+            "passed": null,
+            "failed": null,
+            "pending": null
+          }
+        },
+        {
+          "category": "stir",
+          "received": 66,
+          "acceptance": {
+            "status": "unregistered",
+            "passed": null,
+            "failed": null,
+            "pending": null
+          }
+        },
+        {
+          "category": "lid",
+          "received": 66,
+          "acceptance": {
+            "status": "unregistered",
+            "passed": null,
+            "failed": null,
+            "pending": null
+          }
+        }
+      ]
+    }
+  ]
+}
