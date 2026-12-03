@@ -47,7 +47,9 @@ export function validateIndex(data, base) {
   const total = packages.reduce((sum, item) => sum + item.assetCount, 0);
   const minimum = Math.max(0, ...packages.map((item) => item.assetCount));
   if (data.uniqueAssetCount !== undefined && (!Number.isSafeInteger(data.uniqueAssetCount) || data.uniqueAssetCount < minimum || data.uniqueAssetCount > total)) fail('已展示资产数量不符合约定。');
-  return { generatedAt: data.generatedAt, uniqueAssetCount: data.uniqueAssetCount, packages };
+  const publicCount = data.uniqueAssetCount === undefined ? minimum : data.uniqueAssetCount;
+  if (data.acceptedAssetCount !== undefined && (!Number.isSafeInteger(data.acceptedAssetCount) || data.acceptedAssetCount < publicCount)) fail('累计验收数量不符合约定。');
+  return { generatedAt: data.generatedAt, uniqueAssetCount: data.uniqueAssetCount, acceptedAssetCount: data.acceptedAssetCount, packages };
 }
 export function validatePackage(data, item) {
   if (!record(data) || data.schemaVersion !== 1 || data.id !== item.id || data.title !== item.title || data.acceptedAt !== item.acceptedAt || !Array.isArray(data.assets) || data.assets.length !== item.assetCount) fail('验收包与目录摘要不一致。');
@@ -251,8 +253,9 @@ async function start() {
   try {
     const catalogURL = new URL('./catalog.json', rootURL).href;
     const data = validateIndex(await readJSON(catalogURL), catalogURL);
-    $('package-count').textContent = data.packages.length;
-    $('asset-count').textContent = data.uniqueAssetCount === undefined ? '—' : data.uniqueAssetCount;
+    $('accepted-count').textContent = data.acceptedAssetCount === undefined ? '—' : data.acceptedAssetCount.toLocaleString('zh-CN');
+    $('asset-count').textContent = data.uniqueAssetCount === undefined ? '—' : data.uniqueAssetCount.toLocaleString('zh-CN');
+    $('package-count').textContent = data.packages.length.toLocaleString('zh-CN');
     const stamp = new Date(data.generatedAt);
     $('updated').textContent = `目录更新于 ${stamp.toISOString().replace('T', ' ').replace(/\.\d{3}Z$/, ' UTC')}`;
     if (!data.packages.length) { status.textContent = '暂无已发布的验收包。授权条目加入目录后会显示在这里。'; return; }

@@ -8,7 +8,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
   <title>已验收资产 · 资产接收与验收</title>
   <link rel="stylesheet" href="./style.css?v=20261204-appearance">
-  <script type="module" src="./app.js?v=20261204-appearance"></script>
+  <script type="module" src="./app.js?v=20261204-public-counts"></script>
 </head>
 <body>
 <a class="skip-link" href="#main">跳到主要内容</a>
@@ -19,12 +19,12 @@
 </header>
 <main class="wrap" id="main" tabindex="-1">
   <dl class="metrics" aria-label="已发布目录摘要">
-    <div><dt>已发布验收包</dt><dd id="package-count">—</dd></div>
-    <div><dt>已展示资产（去重）</dt><dd id="asset-count">—</dd></div>
-    <div><dt>验收交付格式</dt><dd class="text-value">USD</dd></div>
+    <div><dt>累计通过（去重）</dt><dd id="accepted-count">—</dd></div>
+    <div><dt>公开资产（去重）</dt><dd id="asset-count">—</dd></div>
+    <div><dt>公开验收包</dt><dd id="package-count">—</dd></div>
   </dl>
   <section class="panel directory" aria-labelledby="directory-title">
-    <div class="panel-head"><h2 id="directory-title">资产外观</h2><p>点击卡片查看肩部和腕部视频、policy 与检查标准。</p></div>
+    <div class="panel-head"><h2 id="directory-title">资产外观</h2><p>累计通过数来自团队台账。点击已获公网授权的卡片查看外观、双视角视频、policy 和检查标准。</p></div>
     <div id="catalog-status" class="empty-state" role="status" aria-live="polite">正在读取目录…</div>
     <div id="directory-tools" class="directory-tools" hidden>
       <label for="package-search" class="sr-only">搜索资产名称</label>
