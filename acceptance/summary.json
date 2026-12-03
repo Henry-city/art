@@ -238,5 +238,33 @@
     }
   ],
   "schema_version": 2,
-  "unit": "unique_whole_asset_or_scene"
+  "unit": "unique_whole_asset_or_scene",
+  "task_acceptance": {
+    "counting_basis": "validated_policy_pass_receipts",
+    "tasks": [
+      {
+        "task": "push_pull",
+        "passed_unique_assets": 11,
+        "registered_success_receipts": 16
+      },
+      {
+        "task": "knob",
+        "passed_unique_assets": 92,
+        "registered_success_receipts": 92
+      },
+      {
+        "task": "button",
+        "passed_unique_assets": 1,
+        "registered_success_receipts": 1
+      },
+      {
+        "task": "lever",
+        "passed_unique_assets": 0,
+        "registered_success_receipts": 0
+      }
+    ],
+    "unique_passed_assets": 104,
+    "registered_success_receipts": 109,
+    "unclassified_success_receipts": 0
+  }
 }

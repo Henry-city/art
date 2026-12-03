@@ -41,6 +41,16 @@
 <tr><th scope="row">控制件（类型未细分）</th><td>105</td><td class="acceptance">—</td><td class="acceptance">未登记</td></tr></tbody><tfoot><tr><th scope="row">合计</th><td>2,192</td><td class="acceptance">104</td><td class="acceptance">仅含已确认数 · 其余状态未知</td></tr></tfoot></table>
     </div>
   </section>
+  <section class="panel" id="task-acceptance" aria-labelledby="task-acceptance-title">
+    <div class="panel-head"><h2 id="task-acceptance-title">按实际任务的验收情况</h2><p>依据已登记成功回执及其 policy 任务证据分类；混合整机按实际完成动作登记。</p></div>
+    <div class="table-wrap" role="region" aria-label="实际 policy 任务验收表" tabindex="0">
+      <table><caption>通过唯一资产按“任务＋资产”去重；同一资产多次成功可有多份回执，跨任务共享资产在总体只计一次。成功回执不等于全部试验次数。</caption>
+        <thead><tr><th scope="col">实际任务</th><th scope="col">通过唯一资产</th><th scope="col">已登记成功回执</th><th scope="col">登记状态</th></tr></thead>
+        <tbody><tr><th scope="row">推拉</th><td>11</td><td>16</td><td class="acceptance">仅含已登记通过 · 其余状态未知</td></tr><tr><th scope="row">旋钮</th><td>92</td><td>92</td><td class="acceptance">仅含已登记通过 · 其余状态未知</td></tr><tr><th scope="row">按钮</th><td>1</td><td>1</td><td class="acceptance">仅含已登记通过 · 其余状态未知</td></tr><tr><th scope="row">拨杆</th><td>—</td><td>—</td><td class="acceptance">尚无已登记通过记录</td></tr></tbody><tfoot><tr><th scope="row">总体去重</th><td>104</td><td>109</td><td class="acceptance">总体按唯一资产去重</td></tr></tfoot>
+      </table>
+    </div>
+    <div class="panel-head"><p>尚无记录表示暂未登记可核验的通过证据，其余资产验收状态未知。图片、源方 QA 与原件接收核对均不作为通过记录。</p></div>
+  </section>
   <p class="notice"><strong>验收登记说明：</strong>接收核对不等于团队验收通过。未登记表示没有可发布的团队验收记录，不能记为“0 通过”，暂不计算通过率。部分登记只展示已确认通过数，其余状态保持未知；已确认占比是最终通过率的下限。</p>
   <section class="panel" id="day-2026-12-03" aria-labelledby="title-2026-12-03">
   <div class="panel-head">
@@ -107,6 +117,7 @@
       <li><strong>接收日期</strong>是唯一资产首次入库的日期，不代表资产生产日期。生产日期单独记录，未提供时明确标注。</li>
       <li><strong>整机分类</strong>中，纯按钮、纯旋钮与混合整机互斥；混合整机只计一次。</li>
       <li><strong>团队验收</strong>按首次入库日期、类别登记。完整登记时，通过率为该行通过数除以唯一入库数；部分登记时，只展示已确认通过数及其占唯一入库数的比例，标明为下限。未登记的数值保持未知；源方质量声明不代替团队验收。</li>
+      <li><strong>实际任务</strong>与整机接收类别分别登记：按钮与旋钮混合整机执行旋钮任务，只进入旋钮任务的通过数。任务通过数不作跨任务加总；总体按资产身份去重。未明确任务的成功回执不依据资产名或类别猜测归类。</li>
     </ul>
   </section>
 </main>
