@@ -114,10 +114,10 @@
         },
         {
           "acceptance": {
+            "status": "partial",
+            "passed": 47,
             "failed": null,
-            "passed": null,
-            "pending": null,
-            "status": "unregistered"
+            "pending": null
           },
           "category": "shake",
           "received": 67
@@ -162,10 +162,10 @@
         },
         {
           "acceptance": {
-            "status": "partial",
-            "passed": 39,
             "failed": null,
-            "pending": null
+            "passed": 39,
+            "pending": null,
+            "status": "partial"
           },
           "category": "controls_unspecified",
           "received": 108
@@ -193,7 +193,7 @@
         {
           "acceptance": {
             "status": "partial",
-            "passed": 24,
+            "passed": 25,
             "failed": null,
             "pending": null
           },
@@ -202,20 +202,20 @@
         },
         {
           "acceptance": {
+            "status": "partial",
+            "passed": 100,
             "failed": null,
-            "passed": 29,
-            "pending": null,
-            "status": "partial"
+            "pending": null
           },
           "category": "pour",
           "received": 339
         },
         {
           "acceptance": {
+            "status": "partial",
+            "passed": 39,
             "failed": null,
-            "passed": 28,
-            "pending": null,
-            "status": "partial"
+            "pending": null
           },
           "category": "shake",
           "received": 257
@@ -295,13 +295,13 @@
       },
       {
         "task": "shake",
-        "passed_unique_assets": 28,
-        "registered_success_receipts": 28
+        "passed_unique_assets": 86,
+        "registered_success_receipts": 86
       },
       {
         "task": "pour",
-        "passed_unique_assets": 29,
-        "registered_success_receipts": 29
+        "passed_unique_assets": 100,
+        "registered_success_receipts": 100
       },
       {
         "task": "stir",
@@ -315,8 +315,8 @@
       },
       {
         "task": "long_object_pick",
-        "passed_unique_assets": 19,
-        "registered_success_receipts": 19
+        "passed_unique_assets": 20,
+        "registered_success_receipts": 20
       },
       {
         "task": "slide_control",
@@ -324,8 +324,8 @@
         "registered_success_receipts": 5
       }
     ],
-    "unique_passed_assets": 561,
-    "registered_success_receipts": 577,
+    "unique_passed_assets": 691,
+    "registered_success_receipts": 707,
     "unclassified_success_receipts": 26
   },
   "unit": "unique_whole_asset_or_scene"
