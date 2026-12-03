@@ -162,10 +162,10 @@
         },
         {
           "acceptance": {
-            "status": "partial",
-            "passed": 2,
             "failed": null,
-            "pending": null
+            "passed": 2,
+            "pending": null,
+            "status": "partial"
           },
           "category": "controls_unspecified",
           "received": 108
@@ -257,6 +257,13 @@
       "received": 1897
     }
   ],
+  "production": {
+    "as_of": "2026-12-02",
+    "code": 2849,
+    "code_added": 328,
+    "high_standard": 471,
+    "high_standard_added": 163
+  },
   "schema_version": 2,
   "task_acceptance": {
     "counting_basis": "validated_policy_pass_receipts",

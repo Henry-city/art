@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="截至 2026-12-03 的资产接收与团队验收分类汇总。只展示汇总数量，区分接收日期与生产日期。">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'sha256-wTqVr+zGKv/6KY2zONA7pOLxqrMcZgYc2M1z7JRFb54='; connect-src 'self'">
   <title>资产接收与验收 · 截至 2026-12-03</title>
   <link rel="stylesheet" href="./style.css">
 </head>
@@ -20,8 +20,11 @@
 </header>
 <main class="wrap" id="main">
   <dl class="metrics" aria-label="截至统计日期的主要数据">
-    <div><dt>累计已接收</dt><dd>2,564</dd><small>去重后的唯一资产</small></div>
-    <div><dt>2026-12-03 已接收</dt><dd>1,897</dd><small>当日首次入库</small></div>
+    <div><dt>累计生产 · 生产动态</dt>
+      <dd><span id="production-code-total">2,849</span> <small>代码资产</small></dd>
+      <dd><span id="production-high-total">471</span> <small>高标准资产</small></dd>
+      <small>最近生产日报 <time id="production-date" datetime="2026-12-02">2026-12-02</time><br>当日代码 <span id="production-code-added">+328</span> · 高标准 <span id="production-high-added">+163</span></small></div><div><dt>累计已接收</dt><dd>2,564</dd><small>2026-12-03 首次入库 1,897</small></div>
+    
     <div><dt>累计已确认通过</dt><dd>178</dd><small>仅含已确认数 · 其余状态未知</small></div>
   </dl>
   <section class="panel" id="cumulative" aria-labelledby="cumulative-title">
@@ -124,5 +127,43 @@
   </section>
 </main>
 <footer class="wrap"><p>统计截至 2026-12-03。本页只展示接收与验收汇总。</p></footer>
-</body>
+<script>(() => {
+  if (!/^https?:$/.test(location.protocol)) return;
+  const field = id => document.getElementById('production-' + id);
+  const format = new Intl.NumberFormat('en-US');
+  const count = n => Number.isSafeInteger(n) && n >= 0;
+  const date = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
+    && new Date(value + 'T00:00:00Z').toISOString().slice(0,10) === value;
+  let last = 0;
+  async function update() {
+    if (document.hidden || Date.now() - last < 30000) return;
+    last = Date.now();
+    try {
+      const res = await fetch('../assets/production/data.js', {cache:'no-cache', credentials:'omit'});
+      if (!res.ok) return;
+      const text = (await res.text()).trim();
+      const prefix = 'window.PRODUCTION_DATA = ';
+      if (!text.startsWith(prefix) || !text.endsWith(';')) return;
+      const data = JSON.parse(text.slice(prefix.length,-1));
+      if (data.schemaVersion !== 1 || data.timezone !== 'Asia/Shanghai') return;
+      let {date:asOf, code, highStandard:high} = data.baseline;
+      if (!date(asOf) || !count(code) || !count(high) || !Array.isArray(data.records)) return;
+      let recent;
+      for (const row of [...data.records].sort((a,b) => a.date.localeCompare(b.date))) {
+        if (!date(row.date) || row.date <= asOf || !count(row.codeAdded) || !count(row.highStandardAdded)) return;
+        code += row.codeAdded; high += row.highStandardAdded; recent = row; asOf = row.date;
+      }
+      if (!count(code) || !count(high) || asOf < field('date').dateTime) return;
+      field('code-total').textContent = format.format(code);
+      field('high-total').textContent = format.format(high);
+      field('code-added').textContent = recent ? '+' + format.format(recent.codeAdded) : '—';
+      field('high-added').textContent = recent ? '+' + format.format(recent.highStandardAdded) : '—';
+      field('date').textContent = field('date').dateTime = asOf;
+    } catch { /* Keep the last published figures while offline. */ }
+  }
+  update();
+  window.addEventListener('pageshow', update);
+  document.addEventListener('visibilitychange', update);
+  setInterval(update, 300000);
+})();</script></body>
 </html>
