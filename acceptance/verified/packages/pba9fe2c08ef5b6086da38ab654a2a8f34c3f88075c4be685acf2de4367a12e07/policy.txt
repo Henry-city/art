@@ -1,0 +1,436 @@
+"""Robot-only closed-loop policy for long-stroke passive guided pullouts."""
+
+import mujoco
+import numpy as np
+from scipy.spatial.transform import Rotation
+
+from molmo_spaces.policy.solvers.object_manipulation.control_policy import _ControlPolicy
+
+
+class GuidedPushPullPolicy(_ControlPolicy):
+    """Pinch the annotated bar, track its slide, settle, open and withdraw.
+
+    The policy reads the physical slide and commands only the Franka arm and
+    gripper. A rate-limited reference and bounded lead accommodate grip/arm
+    compliance without a target actuator, equality constraint or qpos write.
+    """
+
+    def __init__(self, config, task):
+        super().__init__(config, task)
+        self.native_initial_state = True
+        self.scratch = mujoco.MjData(self.model)
+        self._self_pairs = self._self_collision_pairs()
+
+    def reset(self):
+        self._retry_count = 0
+        self.attempts = []
+        self._tried_grasps = set()
+        self.retry_search_failure = ""
+        super().reset()
+        self._reserve_attempt_time()
+
+    def _reserve_attempt_time(self):
+        steps = int(np.ceil((self.active_until + 5.) * 1000 / self.config.policy_dt_ms))
+        horizon = self.task.episode_step_count + steps
+        if self.config.task_horizon is not None:
+            self.config.task_horizon = max(self.config.task_horizon, horizon)
+            self.task._task_horizon = self.config.task_horizon
+
+    def _self_collision_pairs(self):
+        prefix = self.config.robot_config.robot_namespace
+        robot = [g for g in range(self.model.ngeom)
+                 if (self.model.body(int(self.model.geom_bodyid[g])).name or "").startswith(prefix)
+                 and (self.model.geom_contype[g] or self.model.geom_conaffinity[g])]
+        arm = {g for g in robot if "fr3_link" in
+               (self.model.body(int(self.model.geom_bodyid[g])).name or "")}
+        excluded = set(map(int, self.model.exclude_signature))
+        pairs = []
+        for i, a in enumerate(robot):
+            for b in robot[i + 1:]:
+                if a not in arm and b not in arm:
+                    continue
+                ba, bb = map(int, self.model.geom_bodyid[[a, b]])
+                wa, wb = map(int, self.model.body_weldid[[ba, bb]])
+                pa = int(self.model.body_weldid[int(self.model.body_parentid[wa])])
+                pb = int(self.model.body_weldid[int(self.model.body_parentid[wb])])
+                if wa == wb or wa == pb or wb == pa:
+                    continue
+                if (min(ba, bb) << 16) + max(ba, bb) in excluded:
+                    continue
+                if not ((self.model.geom_contype[a] & self.model.geom_conaffinity[b])
+                        or (self.model.geom_contype[b] & self.model.geom_conaffinity[a])):
+                    continue
+                pairs.append((a, b))
+        return pairs
+
+    def _scratch_at(self, arm):
+        self.scratch.qpos[:] = self.data.qpos
+        self.scratch.qpos[self.ik.qadr] = arm
+        self.scratch.mocap_pos[:] = self.data.mocap_pos
+        self.scratch.mocap_quat[:] = self.data.mocap_quat
+        mujoco.mj_kinematics(self.model, self.scratch)
+
+    def _self_penetration(self, arm):
+        self._scratch_at(arm)
+        return max([0.] + [-float(mujoco.mj_geomDistance(
+            self.model, self.scratch, a, b, .002, None)) for a, b in self._self_pairs])
+
+    def _grasp_offsets(self):
+        """Sample the straight bar, leaving finger space inside its mounts."""
+        center = self.data.site_xpos[self.target_site]
+        along_bar = self.data.site_xmat[self.target_site].reshape(3, 3)[:, 0]
+        for gid in sorted(self.task.monitor.contact_geom_ids):
+            if self.model.geom_type[gid] != mujoco.mjtGeom.mjGEOM_CAPSULE:
+                continue
+            axis = self.data.geom_xmat[gid].reshape(3, 3)[:, 2]
+            if (abs(np.dot(axis, along_bar)) < .999
+                    or np.linalg.norm(self.data.geom_xpos[gid] - center) > .002):
+                continue
+            half_span = float(self.model.geom_size[gid, 1])
+            limit = min(.07, .5 * half_span)
+            bar = self.model.geom(gid)
+            body = int(self.model.geom_bodyid[gid])
+            first = int(self.model.body_geomadr[body])
+            for mount in range(first, first + int(self.model.body_geomnum[body])):
+                if not (self.model.geom(mount).name or "").startswith(bar.name + "_standoff_"):
+                    continue
+                offset = abs(np.dot(self.data.geom_xpos[mount] - center, along_bar))
+                reserve = self.model.geom_size[mount, 0] + .025
+                limit = min(limit, float(offset - reserve))
+            if limit > .005:
+                return (0., .5 * limit, -.5 * limit, limit, -limit)
+        return (0.,)
+
+    def _grasp_point(self, offset):
+        frame = self.data.site_xmat[self.target_site].reshape(3, 3)
+        return self.data.site_xpos[self.target_site] + frame[:, 0] * offset
+
+    def _select_grasp(self):
+        frame = self.data.site_xmat[self.target_site].reshape(3, 3)
+        specified = self.metadata.get("tool_yaw_offset_rad")
+        yaws = (float(specified),) if specified is not None else (0.0, np.pi)
+        tilts = (0.,) if specified is not None else (0., 12., -12.)
+        candidates = [(offset, tilt, yaw) for tilt in tilts
+                      for offset in self.grasp_offsets for yaw in yaws]
+        used_offsets = {grasp[0] for grasp in self._tried_grasps}
+        candidates.sort(key=lambda grasp: grasp[0] in used_offsets)
+        seeds = [self.approach_arm, np.array([0., -.7853, 0., -2.35619, 0., 1.57079, 0.]),
+                 np.array([0., -.3, .8, -1.8, -.5, 1.8, 0.]),
+                 np.array([0., -.3, -.8, -1.8, .5, 1.8, 0.])]
+        self.preflight_max_self_penetration_m = 0.
+        self.planned_ik_position_error_m = self.planned_ik_rotation_error_rad = 0.
+        best_score, self_collision_seen = np.inf, False
+        for candidate in candidates:
+            if candidate in self._tried_grasps:
+                continue
+            offset, tilt, yaw = candidate
+            center = self._grasp_point(offset)
+            rotation = (frame @ Rotation.from_euler("x", tilt, degrees=True).as_matrix()
+                        @ Rotation.from_euler("z", yaw).as_matrix())
+            targets = (center + self.outward_axis * .10,
+                       center + self.axis * self.grasp_bias,
+                       center + self.axis * (self.goal - self.task.monitor.q + self.grasp_bias))
+            for seed in seeds:
+                self.preflight_candidate_count += 1
+                arm = np.clip(seed, self.ik.limits[:, 0] + .01, self.ik.limits[:, 1] - .01)
+                solutions, ep, er, penetration = [], 0., 0., 0.
+                for target in targets:
+                    self._scratch_at(arm)
+                    arm = self.ik.solve(self.scratch, target, rotation, iterations=90)
+                    solutions.append(arm.copy())
+                    ep, er = max(ep, self.ik.position_error), max(er, self.ik.rotation_error)
+                    if ep > .002 or er > .03:
+                        break
+                    penetration = max(penetration, self._self_penetration(arm))
+                pose_valid = len(solutions) == 3 and ep <= .002 and er <= .03
+                if pose_valid:
+                    for fraction in np.linspace(0., 1., 17):
+                        penetration = max(penetration, self._self_penetration(
+                            (1 - fraction) * self.approach_arm + fraction * solutions[0]))
+                    self_collision_seen |= penetration > .0001
+                score = 1000 * ep + 3 * er + 100 * penetration
+                if score < best_score:
+                    best_score = score
+                    self.tool_yaw = float(yaw)
+                    self.planned_ik_position_error_m = float(ep)
+                    self.planned_ik_rotation_error_rad = float(er)
+                    self.preflight_max_self_penetration_m = float(penetration)
+                if pose_valid and penetration <= .0001:
+                    self.tool_yaw = float(yaw)
+                    self.planned_ik_position_error_m, self.planned_ik_rotation_error_rad = float(ep), float(er)
+                    self.preflight_max_self_penetration_m = float(penetration)
+                    self.pregrasp_arm = solutions[0]
+                    self.preflight_passed = True
+                    self.grasp_offset_m = offset
+                    self.grasp_tilt_deg = tilt
+                    self.stroke_rotation = rotation
+                    self._tried_grasps.add(candidate)
+                    self.ik.clear_cache()
+                    return True
+        self.failure_reason = ("native_self_collision" if self_collision_seen
+                               else "policy_rejected_unreachable")
+        self.ik.clear_cache()
+        return False
+
+    def _segments(self):
+        monitor = self.task.monitor
+        self.target_site = self.model.site(self.metadata["grasp_site"]).id
+        self.goal = float(monitor.target_q)
+        self.slide_dof = int(self.model.jnt_dofadr[monitor.joint_id])
+        self.pushing = self.metadata["task_type"] == "push_home"
+        self.motion_direction = float(monitor.target_direction)
+        self.speed = float(self.metadata.get("stroke_speed_m_s", .06))
+        self.max_lead = float(self.metadata.get("stroke_max_lead_m", .012))
+        if not .005 <= self.speed <= .15 or not 0 < self.max_lead <= .03:
+            raise ValueError("stroke speed/lead must be bounded physical robot commands")
+        self.closed = float(self.metadata.get("gripper_close_command", 255.0))
+        self.opening = float(self.metadata.get("gripper_pregrasp_command", 0.0))
+        self.grasp_bias = float(self.metadata.get("grasp_axial_bias_m", .008))
+        self.max_retries = 0 if self.pushing else 3
+        self.preflight_candidate_count = 0
+        self.preflight_passed = False
+        self.grasp_offset_m = self.grasp_tilt_deg = 0.
+        self.actual_tcp_position_error_m = self.actual_tcp_rotation_error_rad = 0.
+        opening_sign = np.sign(monitor.state.q_open - monitor.state.q_closed)
+        self.outward_axis = self.axis * opening_sign
+        self.grasp_offsets = self._grasp_offsets()
+        segments = self._prepare_attempt()
+        if segments is not None:
+            return segments
+        self._hold_open()
+        self.active_until = 1.2
+        return [("hold", 1.2, self.start_position, self.start_rotation, self.opening)]
+
+    def _prepare_attempt(self):
+        monitor = self.task.monitor
+        self.start_time = float(self.data.time)
+        self.start_position = self.data.site_xpos[self.ik.site_id].copy()
+        self.start_rotation = self.data.site_xmat[self.ik.site_id].reshape(3, 3).copy()
+        self.approach_arm = self.data.qpos[self.ik.qadr].copy()
+        self._last_ik_arm = self.approach_arm.copy()
+        self.failure_reason = ""
+        self.grasp_engaged = self._abort_hold = False
+        self._retreating = self._stroke_started = False
+        self.stroke_reference_q = float(monitor.q)
+        self.stroke_integral_m = 0.
+        self.grasp_tcp_position_error_m = self.grasp_tcp_rotation_error_rad = 0.
+        self.grasp_left_loaded = self.grasp_right_loaded = False
+        if not self._select_grasp():
+            return None
+        self.attempts.append({"offset_m": self.grasp_offset_m, "tilt_deg": self.grasp_tilt_deg,
+                              "yaw_rad": self.tool_yaw, "initial_q": float(monitor.q)})
+        center = self._grasp_point(self.grasp_offset_m)
+        rotation = self.stroke_rotation
+        pre = center + self.outward_axis * .10
+        transit = max(1.0, 1.5 * np.max(np.abs(self.pregrasp_arm - self.approach_arm)) / .7,
+                      1.5 * np.linalg.norm(pre - self.start_position) / .18,
+                      1.5 * Rotation.from_matrix(rotation @ self.start_rotation.T).magnitude() / .75)
+        grasp = center + self.axis * self.grasp_bias
+        approach = [
+            ("approach", transit, pre, rotation, self.opening),
+            ("approach", 1.35, grasp, rotation, self.opening),
+            ("grasp", .9, grasp, rotation, self.closed),
+        ]
+        stroke_seconds = 3.0 + abs(self.goal - monitor.q) / self.speed
+        self.active_until = sum(item[1] for item in approach) + stroke_seconds
+        self._last_stroke_time = float(self.data.time)
+        return approach + [("shift", stroke_seconds, grasp, rotation, self.closed)]
+
+    def _grasp_is_engaged(self):
+        target = self._grasp_point(self.grasp_offset_m) + self.axis * self.grasp_bias
+        tcp = self.data.site_xpos[self.ik.site_id]
+        actual_r = self.data.site_xmat[self.ik.site_id].reshape(3, 3)
+        self.grasp_tcp_position_error_m = float(np.linalg.norm(tcp - target))
+        self.grasp_tcp_rotation_error_rad = float(Rotation.from_matrix(
+            self.stroke_rotation @ actual_r.T).magnitude())
+        prefix = self.config.robot_config.robot_namespace + "gripper/"
+        left = {self.model.geom(prefix + name).id for name in ("left_pad1", "left_pad2")}
+        right = {self.model.geom(prefix + name).id for name in ("right_pad1", "right_pad2")}
+        loaded = set()
+        force = np.zeros(6)
+        for index in range(self.data.ncon):
+            contact = self.data.contact[index]
+            a, b = int(contact.geom1), int(contact.geom2)
+            actor = b if a in self.task.monitor.contact_geom_ids else a if b in self.task.monitor.contact_geom_ids else -1
+            if actor not in left | right or contact.efc_address < 0:
+                continue
+            mujoco.mj_contactForce(self.model, self.data, index, force)
+            if force[0] > .01:
+                loaded.add(actor)
+        self.grasp_left_loaded, self.grasp_right_loaded = bool(loaded & left), bool(loaded & right)
+        self.grasp_engaged = (self.grasp_left_loaded and self.grasp_right_loaded
+                              and self.grasp_tcp_position_error_m <= .015
+                              and self.grasp_tcp_rotation_error_rad <= .15)
+        return self.grasp_engaged
+
+    def _refine_target_pose(self, position, rotation):
+        if self.phase != "shift":
+            return position, rotation
+        monitor = self.task.monitor
+        now = float(self.data.time)
+        if not self._stroke_started:
+            self._stroke_started = True
+            # Preserve the actual seated grip; do not jump to an ideal pose when
+            # loading the slide. Joint motion will be produced by robot contact.
+            self.stroke_origin = self.data.site_xpos[self.ik.site_id].copy() - self.axis * monitor.q
+            self.stroke_reference_q = float(monitor.q)
+            self._last_stroke_time = now
+        dt = max(0.0, now - self._last_stroke_time)
+        self._last_stroke_time = now
+        error = self.goal - monitor.q
+        self.stroke_integral_m = float(np.clip(
+            self.stroke_integral_m + .4 * error * dt,
+            -.0015, .0015,
+        ))
+        final_reference = self.goal + self.stroke_integral_m
+        delta = np.clip(final_reference - self.stroke_reference_q, -self.speed * dt, self.speed * dt)
+        reference = self.stroke_reference_q + delta
+        # Never outrun the observed member far enough to tear a missed grip
+        # through the housing. Both pull and push use the same loaded pinch.
+        reference = float(np.clip(reference, monitor.q - self.max_lead, monitor.q + self.max_lead))
+        self.stroke_reference_q = reference
+        return self.stroke_origin + self.axis * reference, self.stroke_rotation
+
+    def _begin_retreat(self):
+        self._retreating = True
+        self.start_time = float(self.data.time)
+        self.start_position = self.data.site_xpos[self.ik.site_id].copy()
+        self.start_rotation = self.data.site_xmat[self.ik.site_id].reshape(3, 3).copy()
+        # Open while stationary, clear the handle outward, then lift. Opening
+        # first prevents retreat from changing the just-settled passive joint.
+        clear = self.start_position + self.outward_axis * .065
+        retreat = clear + self.outward_axis * .035 + np.array([0., 0., .075])
+        segments = [
+            ("release", .75, self.start_position, self.start_rotation, self.opening),
+            ("retreat", 1.0, clear, self.start_rotation, self.opening),
+            ("retreat", 1.1, retreat, self.start_rotation, self.opening),
+        ]
+        self.retreat_seconds = sum(segment[1] for segment in segments)
+        self._set_segments(segments)
+
+    def _hold_open(self):
+        self._abort_hold = True
+        self.hold_arm = self.data.qpos[self.ik.qadr].copy()
+        self.start_time = float(self.data.time)
+
+    def _finish_attempt(self):
+        monitor = self.task.monitor
+        success = monitor.judge_success()
+        self.failure_reason = "" if success else self.failure_reason or "goal_not_met_after_release"
+        self.attempts[-1].update(final_q=float(monitor.q), success=success,
+                                 failure_reason=self.failure_reason,
+                                 grasp_engaged=self.grasp_engaged)
+        return success
+
+    def _retry_after_retreat(self):
+        monitor = self.task.monitor
+        if (self._retry_count >= self.max_retries or not monitor.state.retreated
+                or abs(float(self.data.qvel[self.slide_dof])) > monitor.state.residual_speed_m_s):
+            return False
+        reason = self.failure_reason
+        segments = self._prepare_attempt()
+        if segments is None:
+            self.retry_search_failure = self.failure_reason
+            self.failure_reason = reason
+            return False
+        self._retry_count += 1
+        self._reserve_attempt_time()
+        self._set_segments(segments)
+        return True
+
+    def get_action(self, observation):
+        if self._abort_hold:
+            self.phase = "hold" if float(self.data.time) - self.start_time < 1.2 else "done"
+            action = {"arm": self.hold_arm.copy(), "gripper": np.asarray([self.opening])}
+            if self.phase == "done":
+                if self.attempts and "success" not in self.attempts[-1]:
+                    self._finish_attempt()
+                action["done"] = True
+            return action
+        if not self._retreating:
+            monitor = self.task.monitor
+            elapsed = float(self.data.time) - self.start_time
+            settled = (self._stroke_started and monitor.contact_seen
+                       and monitor.stable_seconds + 1e-12 >= monitor.hold_duration
+                       and abs(float(self.data.qvel[self.slide_dof])) <= .003)
+            if elapsed >= self.active_until or settled:
+                if not settled:
+                    self.failure_reason = "stroke_timeout"
+                self._begin_retreat()
+        elapsed = float(self.data.time) - self.start_time
+        start_p, start_r = self.start_position, self.start_rotation
+        for index, (phase, duration, end_p, end_r, gripper) in enumerate(self.segments):
+            if elapsed <= duration:
+                self.phase = phase
+                fraction = float(np.clip(elapsed / duration, 0., 1.))
+                fraction = fraction * fraction * (3 - 2 * fraction)
+                position = (1 - fraction) * start_p + fraction * end_p
+                interpolate = self._segment_rotations[index]
+                rotation = end_r if interpolate is None else interpolate(fraction).as_matrix()
+                break
+            elapsed -= duration
+            start_p, start_r = end_p, end_r
+        else:
+            self.phase = "done"
+            position, rotation = start_p, start_r
+            if self._retreating and not self._finish_attempt() and self._retry_after_retreat():
+                return self.get_action(observation)
+            return {"arm": self._last_arm_command.copy(), "gripper": np.asarray([self.opening]),
+                    "done": True}
+        if self.phase == "shift" and not self._stroke_started and not self._grasp_is_engaged():
+            self.failure_reason = "grasp_not_engaged"
+            self._begin_retreat()
+            return self.get_action(observation)
+        position, rotation = self._refine_target_pose(position, rotation)
+        if not self._retreating and index == 0:
+            arm = (1 - fraction) * self.approach_arm + fraction * self.pregrasp_arm
+            self._scratch_at(arm)
+            position = self.scratch.site_xpos[self.ik.site_id].copy()
+            rotation = self.scratch.site_xmat[self.ik.site_id].reshape(3, 3).copy()
+        else:
+            self._scratch_at(self._last_ik_arm)
+            arm = self.ik.solve(self.scratch, position, rotation, iterations=60)
+            if (self.ik.position_error > .005 or self.ik.rotation_error > .06
+                    or self._self_penetration(arm) > .0001):
+                if not self.failure_reason:
+                    self.failure_reason = "runtime_ik_or_self_collision"
+                if not self._retreating and self.max_retries:
+                    self._last_ik_arm = self.data.qpos[self.ik.qadr].copy()
+                    self._begin_retreat()
+                else:
+                    self._hold_open()
+                return self.get_action(observation)
+        self._last_ik_arm = arm.copy()
+        now = float(self.data.time)
+        limit = 1.2 * max(0., now - self._last_arm_command_time)
+        arm = self._last_arm_command + np.clip(arm - self._last_arm_command, -limit, limit)
+        self._last_arm_command, self._last_arm_command_time = arm.copy(), now
+        tcp = self.data.site_xpos[self.ik.site_id]
+        actual_r = self.data.site_xmat[self.ik.site_id].reshape(3, 3)
+        self.actual_tcp_position_error_m = float(np.linalg.norm(position - tcp))
+        self.actual_tcp_rotation_error_rad = float(Rotation.from_matrix(rotation @ actual_r.T).magnitude())
+        return {"arm": arm, "gripper": np.asarray([gripper])}
+
+    def get_info(self):
+        return {**super().get_info(), "axial_motion": "push" if self.pushing else "pull",
+                "stroke_speed_m_s": self.speed, "stroke_max_lead_m": self.max_lead,
+                "stroke_reference_q": self.stroke_reference_q,
+                "stroke_integral_m": self.stroke_integral_m,
+                "planned_ik_position_error_m": self.planned_ik_position_error_m,
+                "planned_ik_rotation_error_rad": self.planned_ik_rotation_error_rad,
+                "preflight_passed": self.preflight_passed,
+                "preflight_candidate_count": self.preflight_candidate_count,
+                "preflight_max_self_penetration_m": self.preflight_max_self_penetration_m,
+                "failure_reason": self.failure_reason,
+                "grasp_engaged": self.grasp_engaged,
+                "grasp_left_loaded": self.grasp_left_loaded,
+                "grasp_right_loaded": self.grasp_right_loaded,
+                "grasp_tcp_position_error_m": self.grasp_tcp_position_error_m,
+                "grasp_tcp_rotation_error_rad": self.grasp_tcp_rotation_error_rad,
+                "actual_tcp_position_error_m": self.actual_tcp_position_error_m,
+                "actual_tcp_rotation_error_rad": self.actual_tcp_rotation_error_rad,
+                "actual_tcp_to_grasp_site_m": float(np.linalg.norm(
+                    self.data.site_xpos[self.ik.site_id] - self.data.site_xpos[self.target_site])),
+                "grasp_offset_m": self.grasp_offset_m, "grasp_tilt_deg": self.grasp_tilt_deg,
+                "attempts": self.attempts, "retry_count": self._retry_count,
+                "retry_search_failure": self.retry_search_failure}
