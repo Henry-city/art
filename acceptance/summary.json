@@ -172,20 +172,20 @@
         },
         {
           "acceptance": {
-            "status": "partial",
-            "passed": 5,
             "failed": null,
-            "pending": null
+            "passed": 5,
+            "pending": null,
+            "status": "partial"
           },
           "category": "insertion",
           "received": 200
         },
         {
           "acceptance": {
-            "status": "partial",
-            "passed": 27,
             "failed": null,
-            "pending": null
+            "passed": 27,
+            "pending": null,
+            "status": "partial"
           },
           "category": "lid_head",
           "received": 250
@@ -212,10 +212,10 @@
         },
         {
           "acceptance": {
-            "status": "partial",
-            "passed": 12,
             "failed": null,
-            "pending": null
+            "passed": 12,
+            "pending": null,
+            "status": "partial"
           },
           "category": "shake",
           "received": 257
@@ -287,11 +287,46 @@
         "task": "lever",
         "passed_unique_assets": 10,
         "registered_success_receipts": 10
+      },
+      {
+        "task": "open_close",
+        "passed_unique_assets": 27,
+        "registered_success_receipts": 27
+      },
+      {
+        "task": "shake",
+        "passed_unique_assets": 12,
+        "registered_success_receipts": 12
+      },
+      {
+        "task": "pour",
+        "passed_unique_assets": 0,
+        "registered_success_receipts": 0
+      },
+      {
+        "task": "stir",
+        "passed_unique_assets": 0,
+        "registered_success_receipts": 0
+      },
+      {
+        "task": "insertion",
+        "passed_unique_assets": 4,
+        "registered_success_receipts": 4
+      },
+      {
+        "task": "long_object_pick",
+        "passed_unique_assets": 0,
+        "registered_success_receipts": 0
+      },
+      {
+        "task": "slide_control",
+        "passed_unique_assets": 0,
+        "registered_success_receipts": 0
       }
     ],
     "unique_passed_assets": 400,
     "registered_success_receipts": 411,
-    "unclassified_success_receipts": 44
+    "unclassified_success_receipts": 1
   },
   "unit": "unique_whole_asset_or_scene"
 }
