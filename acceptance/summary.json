@@ -162,10 +162,10 @@
         },
         {
           "acceptance": {
+            "status": "partial",
+            "passed": 1,
             "failed": null,
-            "passed": null,
-            "pending": null,
-            "status": "unregistered"
+            "pending": null
           },
           "category": "controls_unspecified",
           "received": 108
@@ -282,9 +282,9 @@
         "registered_success_receipts": 0
       }
     ],
-    "unique_passed_assets": 147,
-    "registered_success_receipts": 152,
-    "unclassified_success_receipts": 0,
+    "unique_passed_assets": 148,
+    "registered_success_receipts": 153,
+    "unclassified_success_receipts": 1,
     "historical_pending_push_pull_assets": 29
   },
   "unit": "unique_whole_asset_or_scene"
