@@ -2,6 +2,7 @@ import json
 import os
 import re
 import sys
+from datetime import datetime
 from pathlib import Path
 
 
@@ -115,6 +116,12 @@ for delivery in deliveries:
             # stale files moved as part of bulk repackaging when a source exists.
             if modified < start <= touched < end:
                 modified = touched
+        batch = folder.relative_to(delivery).parts[:1]
+        if category == "code" and batch == ("supplemental_20261203_200",):
+            modified = datetime.fromisoformat("2026-12-02T12:00:00+08:00").timestamp()
+        if category == "code" and batch and re.fullmatch(r"automatic_supplemental_\d{8}", batch[0]):
+            assigned = datetime.strptime(batch[0][-8:], "%Y%m%d").date()
+            modified = datetime.fromisoformat(f"{assigned}T12:00:00+08:00").timestamp()
         row = {
             "id": identity,
             "title": folder.name if primary.suffix != ".zip" else primary.stem,
@@ -138,7 +145,7 @@ for delivery in deliveries:
                 row["preview"] = str(folder / "settled_preview.png")
         # This specific published batch was manually assigned to the Dec 1
         # report. Keep the previews visible on rescans without counting it twice.
-        if category == "code" and folder.relative_to(delivery).parts[:1] == ("selected_400",):
+        if category == "code" and batch == ("selected_400",):
             row["reportedOn"] = "2026-12-01"
             row["series"] = "prior"
         by_id.setdefault(identity, []).append((primary.stat().st_mtime, primary.suffix == ".zip", row))

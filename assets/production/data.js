@@ -356,7 +356,7 @@ window.PRODUCTION_DATA = {
     },
     {
       "date": "2026-12-02",
-      "codeAdded": 128,
+      "codeAdded": 328,
       "highStandardAdded": 163,
       "note": "按交付资产修改时间汇总北京时间当日 12:00 至次日 12:00 的产量。本窗口扫描到 461 个代码交付，其中 333 个已计入 12 月 1 日。高标准资产含 60 个 Costway 资产。GPT 费用使用固定日报值。",
       "thumbnails": [
@@ -494,61 +494,48 @@ window.PRODUCTION_DATA = {
           "src": "assets/production/2026-12-02/daily-high-costway-051-060-d636620f53.jpg",
           "width": 2500,
           "height": 680
+        },
+        {
+          "id": "2026-12-02-daily-code-supplemental-001-050",
+          "category": "code",
+          "kind": "overview",
+          "name": "???????? ? 001?050",
+          "src": "assets/production/2026-12-02/daily-code-supplemental-001-050-b002c797d5.jpg",
+          "width": 2500,
+          "height": 3400
+        },
+        {
+          "id": "2026-12-02-daily-code-supplemental-051-100",
+          "category": "code",
+          "kind": "overview",
+          "name": "???????? ? 051?100",
+          "src": "assets/production/2026-12-02/daily-code-supplemental-051-100-5aef8a3912.jpg",
+          "width": 2500,
+          "height": 3400
+        },
+        {
+          "id": "2026-12-02-daily-code-supplemental-101-150",
+          "category": "code",
+          "kind": "overview",
+          "name": "???????? ? 101?150",
+          "src": "assets/production/2026-12-02/daily-code-supplemental-101-150-4ec565bf7d.jpg",
+          "width": 2500,
+          "height": 3400
+        },
+        {
+          "id": "2026-12-02-daily-code-supplemental-151-200",
+          "category": "code",
+          "kind": "overview",
+          "name": "???????? ? 151?200",
+          "src": "assets/production/2026-12-02/daily-code-supplemental-151-200-a0758f483e.jpg",
+          "width": 2500,
+          "height": 3400
         }
       ],
       "sheets": [],
       "gptUsdUnits": 33331111,
       "claudeCnyFen": 0,
       "accountCount": 10
-    },
-    {
-      "date": "2026-12-03",
-      "highStandardAdded": 0,
-      "codeAdded": 200,
-      "gptUsdUnits": 33331111,
-      "claudeCnyFen": 0,
-      "accountCount": 10,
-      "note": "??? 200 ??????????????????????????????",
-      "pendingDaily": true,
-      "thumbnails": [
-        {
-          "id": "2026-12-03-daily-code-supplemental-001-050",
-          "category": "code",
-          "kind": "overview",
-          "name": "???????? ? 001?050",
-          "src": "assets/production/2026-12-03/daily-code-supplemental-001-050-b002c797d5.jpg",
-          "width": 2500,
-          "height": 3400
-        },
-        {
-          "id": "2026-12-03-daily-code-supplemental-051-100",
-          "category": "code",
-          "kind": "overview",
-          "name": "???????? ? 051?100",
-          "src": "assets/production/2026-12-03/daily-code-supplemental-051-100-5aef8a3912.jpg",
-          "width": 2500,
-          "height": 3400
-        },
-        {
-          "id": "2026-12-03-daily-code-supplemental-101-150",
-          "category": "code",
-          "kind": "overview",
-          "name": "???????? ? 101?150",
-          "src": "assets/production/2026-12-03/daily-code-supplemental-101-150-4ec565bf7d.jpg",
-          "width": 2500,
-          "height": 3400
-        },
-        {
-          "id": "2026-12-03-daily-code-supplemental-151-200",
-          "category": "code",
-          "kind": "overview",
-          "name": "???????? ? 151?200",
-          "src": "assets/production/2026-12-03/daily-code-supplemental-151-200-a0758f483e.jpg",
-          "width": 2500,
-          "height": 3400
-        }
-      ],
-      "sheets": []
     }
   ]
 };
