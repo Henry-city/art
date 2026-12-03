@@ -32,6 +32,22 @@
     {
       "key": "lid",
       "label": "盖子"
+    },
+    {
+      "key": "lid_head",
+      "label": "盖与压头"
+    },
+    {
+      "key": "insertion",
+      "label": "插接"
+    },
+    {
+      "key": "long_objects",
+      "label": "长物件"
+    },
+    {
+      "key": "controls_unspecified",
+      "label": "控制件（类型未细分）"
     }
   ],
   "counting_basis": "first_received_unique_assets",
@@ -142,13 +158,83 @@
             "status": "partial"
           },
           "category": "push_pull",
-          "received": 20
+          "received": 202
+        },
+        {
+          "acceptance": {
+            "failed": null,
+            "passed": null,
+            "pending": null,
+            "status": "unregistered"
+          },
+          "category": "controls_unspecified",
+          "received": 105
+        },
+        {
+          "acceptance": {
+            "failed": null,
+            "passed": null,
+            "pending": null,
+            "status": "unregistered"
+          },
+          "category": "insertion",
+          "received": 200
+        },
+        {
+          "acceptance": {
+            "failed": null,
+            "passed": null,
+            "pending": null,
+            "status": "unregistered"
+          },
+          "category": "lid_head",
+          "received": 250
+        },
+        {
+          "acceptance": {
+            "failed": null,
+            "passed": null,
+            "pending": null,
+            "status": "unregistered"
+          },
+          "category": "long_objects",
+          "received": 114
+        },
+        {
+          "acceptance": {
+            "failed": null,
+            "passed": null,
+            "pending": null,
+            "status": "unregistered"
+          },
+          "category": "pour",
+          "received": 250
+        },
+        {
+          "acceptance": {
+            "failed": null,
+            "passed": null,
+            "pending": null,
+            "status": "unregistered"
+          },
+          "category": "shake",
+          "received": 200
+        },
+        {
+          "acceptance": {
+            "failed": null,
+            "passed": null,
+            "pending": null,
+            "status": "unregistered"
+          },
+          "category": "stir",
+          "received": 204
         }
       ],
-      "cumulative_unique": 687,
+      "cumulative_unique": 2192,
       "production_date": null,
       "receipt_date": "2026-12-03",
-      "received": 20
+      "received": 1525
     }
   ],
   "schema_version": 2,
