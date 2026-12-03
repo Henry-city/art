@@ -114,10 +114,10 @@
         },
         {
           "acceptance": {
-            "status": "partial",
-            "passed": 47,
             "failed": null,
-            "pending": null
+            "passed": 47,
+            "pending": null,
+            "status": "partial"
           },
           "category": "shake",
           "received": 67
@@ -172,10 +172,10 @@
         },
         {
           "acceptance": {
+            "status": "partial",
+            "passed": 17,
             "failed": null,
-            "passed": 6,
-            "pending": null,
-            "status": "partial"
+            "pending": null
           },
           "category": "insertion",
           "received": 200
@@ -192,10 +192,10 @@
         },
         {
           "acceptance": {
-            "status": "partial",
-            "passed": 25,
             "failed": null,
-            "pending": null
+            "passed": 25,
+            "pending": null,
+            "status": "partial"
           },
           "category": "long_objects",
           "received": 114
@@ -203,7 +203,7 @@
         {
           "acceptance": {
             "status": "partial",
-            "passed": 100,
+            "passed": 145,
             "failed": null,
             "pending": null
           },
@@ -213,7 +213,7 @@
         {
           "acceptance": {
             "status": "partial",
-            "passed": 39,
+            "passed": 69,
             "failed": null,
             "pending": null
           },
@@ -295,13 +295,13 @@
       },
       {
         "task": "shake",
-        "passed_unique_assets": 86,
-        "registered_success_receipts": 86
+        "passed_unique_assets": 116,
+        "registered_success_receipts": 116
       },
       {
         "task": "pour",
-        "passed_unique_assets": 100,
-        "registered_success_receipts": 100
+        "passed_unique_assets": 145,
+        "registered_success_receipts": 145
       },
       {
         "task": "stir",
@@ -310,8 +310,8 @@
       },
       {
         "task": "insertion",
-        "passed_unique_assets": 5,
-        "registered_success_receipts": 5
+        "passed_unique_assets": 16,
+        "registered_success_receipts": 16
       },
       {
         "task": "long_object_pick",
@@ -324,8 +324,8 @@
         "registered_success_receipts": 5
       }
     ],
-    "unique_passed_assets": 691,
-    "registered_success_receipts": 707,
+    "unique_passed_assets": 777,
+    "registered_success_receipts": 793,
     "unclassified_success_receipts": 26
   },
   "unit": "unique_whole_asset_or_scene"
