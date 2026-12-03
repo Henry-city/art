@@ -26,7 +26,7 @@ def extract_model(archive_path, destination):
 
 
 def make_sheets(plan):
-    from PIL import Image, ImageDraw, ImageFont
+    from PIL import Image, ImageChops, ImageDraw, ImageFont
 
     cell_width, cell_height = 500, 340
     font = ImageFont.truetype("arial.ttf", 21)
@@ -40,6 +40,12 @@ def make_sheets(plan):
             x, y = index % columns * cell_width, index // columns * cell_height
             with Image.open(asset["image"]) as source:
                 photo = source.convert("RGB")
+                sample = photo.resize((96, 64), Image.Resampling.LANCZOS)
+                gray = sample.convert("L").crop((4, 4, 92, 60))
+                background = Image.new("L", gray.size, gray.getpixel((0, 0)))
+                varied = sum(ImageChops.difference(gray, background).histogram()[12:])
+                if varied < gray.width * gray.height * 0.01:
+                    raise ValueError(f'Blank preview for {asset["id"]}')
                 photo.thumbnail((cell_width - 24, cell_height - 50), Image.Resampling.LANCZOS)
                 canvas.paste(photo, (x + (cell_width - photo.width) // 2, y + (cell_height - 36 - photo.height) // 2))
             label = f'{asset["number"]:03d}  {asset["title"]}'

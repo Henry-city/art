@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('Publish', 'Scan', 'Sample')]
+    [ValidateSet('Publish', 'Scan', 'Sample', 'Rebuild')]
     [string] $Mode = 'Publish',
     [string] $Date
 )

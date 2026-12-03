@@ -60,6 +60,7 @@
     $('metrics').replaceChildren(statCard('高标准资产', 'high', all ? closing.highStandard : s.added.highStandardAdded, all ? s.added.highStandardAdded : closing.highStandard, count, all), statCard('代码资产', 'code', all ? closing.code : s.added.codeAdded, all ? s.added.codeAdded : closing.code, count, all));
     $('costs').replaceChildren(costCard('GPT（自有号池）', 'USD', 4, all ? closing.gptUsdUnits : s.added.gptUsdUnits, closing.gptUsdUnits, count), costCard('4router（Claude）', 'CNY', 2, all ? closing.claudeCnyFen : s.added.claudeCnyFen, closing.claudeCnyFen, count));
     $('scope-note').textContent = (all ? '累计包含历史初始余额与全部日报。' : mode === 'month' ? '月度新增与消耗只汇总本月已录入的 ' + count + ' 天，不把历史初始余额计入本月。' : count ? '当天新增与截至当天的累计分别展示。' : '这一天尚未记录，新增与消耗暂不显示。') + ' 期末累计及号池数量取截至 ' + closing.asOf + ' 的记录；两类资产独立统计，USD / CNY 分币种保留。';
+    if (mode === 'day' && s.records[0]?.note) $('scope-note').textContent += ' ' + s.records[0].note;
     renderGallery(s); renderHistory(s);
     const b = data.baseline;
     $('baseline-note').textContent = '日报自 2026-11-28 开始归档。截至 ' + b.date + ' 的初始余额：高标准资产 ' + number(b.highStandard) + ' 个，代码资产 ' + number(b.code) + ' 个，GPT $' + C.money(b.gptUsdUnits, 4) + '，4router ¥' + C.money(b.claudeCnyFen, 2) + '。这些余额由首次提供的累计数扣除当日新增得出，未分摊到更早的具体日期或月份。';

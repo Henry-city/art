@@ -1,10 +1,25 @@
 import json
 import sys
-from mathutils import Vector
+from mathutils import Quaternion, Vector
 import bpy
 
 
-def render(model, output):
+def apply_isaac_result(evidence_path):
+    with open(evidence_path, encoding="utf-8") as file:
+        result = json.load(file)
+    poses = {"object": result["source_trace_xyzw"][-1]}
+    poses.update({f"piece_{i:03d}": pose for i, pose in enumerate(result["final_pieces_xyzw"])})
+    for name, pose in poses.items():
+        obj = bpy.context.scene.objects.get(name)
+        if obj is None:
+            raise ValueError(f"Missing Isaac Sim actor {name}")
+        position, (x, y, z, w) = pose[:3], pose[3:]
+        obj.location = position
+        obj.rotation_mode = "QUATERNION"
+        obj.rotation_quaternion = Quaternion((w, x, y, z))
+
+
+def render(model, output, simulation=None):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     if model.lower().endswith(".blend"):
         bpy.ops.wm.open_mainfile(filepath=model, load_ui=False, use_scripts=False)
@@ -12,6 +27,8 @@ def render(model, output):
         bpy.ops.import_scene.gltf(filepath=model)
     else:
         bpy.ops.wm.usd_import(filepath=model, import_cameras=False, import_lights=False)
+    if simulation:
+        apply_isaac_result(simulation)
 
     scene = bpy.context.scene
     scene.render.engine = "BLENDER_WORKBENCH"
@@ -27,6 +44,7 @@ def render(model, output):
     shading.background_type = "WORLD"
     scene.world = bpy.data.worlds.new("Preview background")
     scene.world.color = (0.12, 0.15, 0.19)
+    bpy.context.view_layer.update()
 
     vertices = []
     for obj in scene.objects:
@@ -45,6 +63,7 @@ def render(model, output):
     camera.location = target + Vector((1.4, -2.2, 1.4)).normalized() * size * 2
     camera.rotation_euler = (target - camera.location).to_track_quat("-Z", "Y").to_euler()
     camera.data.type = "ORTHO"
+    camera.data.clip_start = max(0.000001, size * 0.01)
     camera.data.clip_end = max(100, size * 6)
     inverse = camera.rotation_euler.to_matrix().inverted()
     projected = [inverse @ (vertex - target) for vertex in vertices]
@@ -59,4 +78,11 @@ def render(model, output):
 
 with open(sys.argv[sys.argv.index("--") + 1], encoding="utf-8") as file:
     for asset in json.load(file):
-        render(asset["localModel"], asset["image"])
+        try:
+            render(asset["localModel"], asset["image"], asset.get("localSimulation"))
+        except Exception as error:
+            if not asset.get("localFallback"):
+                raise
+            from shutil import copyfile
+            print(f'Using delivered preview for {asset["id"]}: {error}', flush=True)
+            copyfile(asset["localFallback"], asset["image"])

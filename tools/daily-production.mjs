@@ -18,7 +18,8 @@ const labels = {code: '代码资产', high: '高标准资产'};
 const args = process.argv.slice(2);
 const previewOnly = args[0] === '--sample';
 const scanOnly = args[0] === '--scan';
-const explicitDate = previewOnly || scanOnly ? args[1] : undefined;
+const rebuild = args[0] === '--rebuild';
+const explicitDate = previewOnly || scanOnly || rebuild ? args[1] : undefined;
 
 function command(executable, args, options = {}) {
   const result = spawnSync(executable, args, {
@@ -97,7 +98,7 @@ async function collect(date, staging) {
     const selected = previewOnly ? assets.slice(0, 2) : assets;
     if (!selected.length) return [];
     const sftp = await sftpSession(connection);
-    for (const [index, asset] of selected.entries()) {
+    async function downloadAsset(asset, index) {
       const folder = path.join(staging, source.category, String(index + 1));
       fs.mkdirSync(folder, {recursive: true});
       asset.category = source.category;
@@ -112,8 +113,19 @@ async function collect(date, staging) {
           const imageTool = path.join(root, 'tools/make-production-sheets.py');
           asset.localModel = command(config.python, [imageTool, '--extract', asset.localModel, folder]);
         }
+        if (asset.simulation) {
+          asset.localSimulation = path.join(folder, 'pour-trial.json');
+          await download(sftp, asset.simulation, asset.localSimulation);
+        }
+        if (asset.fallback) {
+          asset.localFallback = path.join(folder, 'delivered' + path.posix.extname(asset.fallback));
+          await download(sftp, asset.fallback, asset.localFallback);
+        }
         asset.image = path.join(folder, 'render.png');
       }
+    }
+    for (let start = 0; start < selected.length; start += 6) {
+      await Promise.all(selected.slice(start, start + 6).map((asset, index) => downloadAsset(asset, start + index)));
     }
     return selected;
   })));
@@ -127,23 +139,30 @@ function makeSheets(date, staging, assets) {
     for (let start = 0; start < jobs.length; start += 20) {
       fs.writeFileSync(jobFile, JSON.stringify(jobs.slice(start, start + 20)));
       console.log('Rendering ' + (start + 1) + '–' + Math.min(start + 20, jobs.length) + ' of ' + jobs.length);
-      command(config.blender, ['--background', '--factory-startup', '--disable-autoexec',
+      const output = command(config.blender, ['--background', '--factory-startup', '--disable-autoexec',
         '--python-exit-code', '1', '--python', path.join(root, 'tools/render-production-previews.py'), '--', jobFile],
         {timeout: 45 * 60 * 1000});
+      for (const line of output.split(/\r?\n/).filter(line => line.startsWith('Using delivered preview'))) console.log(line);
     }
   }
 
   const sheets = [];
-  for (const category of Object.keys(labels)) {
-    const group = assets.filter(asset => asset.category === category);
+  const groups = [
+    {category: 'code', label: labels.code},
+    {category: 'code', series: 'prior', label: '代码资产 · 12 月 1 日已入账交付'},
+    {category: 'high', label: labels.high},
+    {category: 'high', series: 'costway', label: '高标准资产 · Costway'}
+  ];
+  for (const {category, series, label} of groups) {
+    const group = assets.filter(asset => asset.category === category && asset.series === series);
     for (let offset = 0; offset < group.length; offset += 50) {
-      const entries = group.slice(offset, offset + 50);
+      const entries = group.slice(offset, offset + 50).map((asset, index) => ({...asset, number: offset + index + 1}));
       const range = [offset + 1, offset + entries.length].map(n => String(n).padStart(3, '0'));
-      const id = 'daily-' + category + '-' + range.join('-');
+      const id = ['daily', category, series, ...range].filter(Boolean).join('-');
       const filename = id + '.jpg';
       sheets.push({
         category, id: date + '-' + id, kind: 'overview',
-        name: labels[category] + ' · ' + range.join('–'),
+        name: label + ' · ' + range.join('–'),
         src: 'assets/production/' + date + '/' + filename,
         width: Math.min(5, entries.length) * 500,
         height: Math.ceil(entries.length / 5) * 340,
@@ -155,6 +174,10 @@ function makeSheets(date, staging, assets) {
     const plan = path.join(staging, 'sheets.json');
     fs.writeFileSync(plan, JSON.stringify(sheets));
     command(config.python, [path.join(root, 'tools/make-production-sheets.py'), plan]);
+    for (const sheet of sheets) {
+      const version = createHash('sha256').update(fs.readFileSync(sheet.file)).digest('hex').slice(0, 10);
+      sheet.src = sheet.src.replace(/\.jpg$/, '-' + version + '.jpg');
+    }
   }
   return sheets;
 }
@@ -174,25 +197,41 @@ function ledger(base) {
   return C.validate(JSON.parse(match[1]));
 }
 
+function report(date, assets, sheets) {
+  const code = assets.filter(asset => asset.category === 'code');
+  const prior = code.filter(asset => asset.reportedOn && asset.reportedOn < date).length;
+  const high = assets.filter(asset => asset.category === 'high');
+  const costway = high.filter(asset => asset.series === 'costway').length;
+  const detail = (prior ? '本窗口扫描到 ' + code.length + ' 个代码交付，其中 ' + prior + ' 个已计入 12 月 1 日。' : '') +
+    (costway ? '高标准资产含 ' + costway + ' 个 Costway 资产。' : '');
+  return {
+    date, codeAdded: code.length - prior, highStandardAdded: high.length,
+    note: '按交付资产修改时间汇总北京时间当日 12:00 至次日 12:00 的产量。' + detail + 'GPT 费用使用固定日报值。',
+    thumbnails: sheets.map(({file, assets, ...thumbnail}) => thumbnail),
+    sheets: []
+  };
+}
+
 function publish(date, staging, assets, sheets) {
   for (let attempt = 1; attempt <= 4; attempt++) {
     const parent = fetch();
     const data = ledger(parent);
-    if (data.records.some(record => record.date === date)) {
+    const existing = data.records.find(record => record.date === date);
+    if (existing && !rebuild) {
       console.log(date + ' is already published.');
       return;
     }
     const record = {
-      date,
-      highStandardAdded: assets.filter(asset => asset.category === 'high').length,
-      codeAdded: assets.filter(asset => asset.category === 'code').length,
-      gptUsdUnits: C.decimalUnits('3333.1111', 4),
-      claudeCnyFen: 0,
-      accountCount: C.totals(data, date).accountCount ?? 0,
-      note: '按交付资产修改时间汇总北京时间当日 12:00 至次日 12:00 的产量。GPT 费用使用固定日报值。',
-      thumbnails: sheets.map(({file, assets, ...thumbnail}) => thumbnail),
-      sheets: []
+      ...report(date, assets, sheets),
+      gptUsdUnits: existing?.gptUsdUnits ?? C.decimalUnits('3333.1111', 4),
+      claudeCnyFen: existing?.claudeCnyFen ?? 0,
+      accountCount: existing?.accountCount ?? C.totals(data, date).accountCount ?? 0
     };
+    const oldGenerated = existing?.thumbnails.filter(t => t.id.startsWith(date + '-daily-')) ?? [];
+    if (existing) {
+      record.thumbnails.push(...existing.thumbnails.filter(t => !oldGenerated.includes(t)));
+      record.sheets = existing.sheets;
+    }
     const next = C.upsert(data, record);
     const dataSource = 'window.PRODUCTION_DATA = ' + JSON.stringify(next, null, 2) + ';\n';
     const html = git(['show', parent + ':production.html']);
@@ -207,8 +246,12 @@ function publish(date, staging, assets, sheets) {
     };
     stage('assets/production/data.js', {input: dataSource});
     stage('production.html', {input: html.replace(script, 'assets/production/data.js?v=' + version) + '\n'});
+    for (const t of oldGenerated.filter(t => !record.thumbnails.some(image => image.src === t.src))) {
+      if (t.src.startsWith('assets/production/' + date + '/daily-')) git(['update-index', '--force-remove', '--', t.src], {env});
+    }
     for (const sheet of sheets) stage(sheet.src, {input: fs.readFileSync(sheet.file)});
     const tree = git(['write-tree'], {env});
+    if (tree === git(['rev-parse', parent + '^{tree}'])) return;
     const commit = git(['commit-tree', tree, '-p', parent, '-m', 'Update production report for ' + date]);
     try {
       git(['push', 'origin', commit + ':refs/heads/' + config.branch]);
@@ -227,10 +270,10 @@ function completedDate() {
 }
 
 async function main() {
-  if (args.length && (!previewOnly && !scanOnly || args.length > 2)) throw new Error('Unknown job arguments');
+  if (args.length && (!previewOnly && !scanOnly && !rebuild || args.length > 2) || rebuild && !explicitDate) throw new Error('Unknown job arguments');
   const latest = completedDate();
   if (explicitDate && (!C.validDate(explicitDate) || explicitDate > latest)) throw new Error('Invalid or unfinished report date');
-  const published = previewOnly || scanOnly ? [] : ledger(fetch()).records.map(record => record.date);
+  const published = previewOnly || scanOnly || rebuild ? [] : ledger(fetch()).records.map(record => record.date);
   const first = explicitDate || (previewOnly || scanOnly ? latest : config.firstDate);
   for (let date = first; date <= (explicitDate || latest); date = new Date(Date.parse(date) + day * 1000).toISOString().slice(0, 10)) {
     if (published.includes(date)) continue;
@@ -241,7 +284,7 @@ async function main() {
       if (previewOnly) console.log(JSON.stringify(sheets.map(({file}) => file)));
       else if (!scanOnly) publish(date, staging, assets, sheets);
     } finally {
-      if (!previewOnly) fs.rmSync(staging, {recursive: true, force: true});
+      if (!previewOnly && !rebuild) fs.rmSync(staging, {recursive: true, force: true});
     }
     if (previewOnly || scanOnly) break;
   }
