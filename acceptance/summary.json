@@ -284,7 +284,8 @@
     ],
     "unique_passed_assets": 104,
     "registered_success_receipts": 109,
-    "unclassified_success_receipts": 0
+    "unclassified_success_receipts": 0,
+    "historical_pending_push_pull_assets": 72
   },
   "unit": "unique_whole_asset_or_scene"
 }
