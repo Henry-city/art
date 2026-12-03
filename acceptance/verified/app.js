@@ -8,7 +8,9 @@ const date = (value) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(
 const slug = (value) => typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/.test(value);
 
 export function resourceURL(value, base) {
-  if (typeof value !== 'string' || !/^(?:\.\/)?(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_][A-Za-z0-9_.-]*$/.test(value)) fail('资源路径必须使用本地相对路径。');
+  if (!text(value, 1024)) fail('资源路径必须使用本地相对路径。');
+  const path = value.replace(/\.glb\?v=[0-9a-f]{20}$/, '.glb');
+  if (!/^(?:\.\/)?(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_][A-Za-z0-9_.-]*$/.test(path)) fail('资源路径必须使用本地相对路径。');
   const url = new URL(value, base);
   if (url.origin !== rootURL.origin || !url.pathname.startsWith(rootURL.pathname)) fail('资源超出发布目录。');
   return url.href;
