@@ -356,19 +356,16 @@ window.PRODUCTION_DATA = {
     },
     {
       "date": "2026-12-02",
-      "highStandardAdded": 97,
-      "codeAdded": 228,
-      "gptUsdUnits": 33331111,
-      "claudeCnyFen": 0,
-      "accountCount": 10,
-      "note": "按交付资产修改时间汇总北京时间当日 12:00 至次日 12:00 的产量。GPT 费用使用固定日报值。",
+      "codeAdded": 128,
+      "highStandardAdded": 163,
+      "note": "按交付资产修改时间汇总北京时间当日 12:00 至次日 12:00 的产量。本窗口扫描到 461 个代码交付，其中 333 个已计入 12 月 1 日。高标准资产含 60 个 Costway 资产。GPT 费用使用固定日报值。",
       "thumbnails": [
         {
           "category": "code",
           "id": "2026-12-02-daily-code-001-050",
           "kind": "overview",
           "name": "代码资产 · 001–050",
-          "src": "assets/production/2026-12-02/daily-code-001-050.jpg",
+          "src": "assets/production/2026-12-02/daily-code-001-050-cadd1a013c.jpg",
           "width": 2500,
           "height": 3400
         },
@@ -377,57 +374,132 @@ window.PRODUCTION_DATA = {
           "id": "2026-12-02-daily-code-051-100",
           "kind": "overview",
           "name": "代码资产 · 051–100",
-          "src": "assets/production/2026-12-02/daily-code-051-100.jpg",
+          "src": "assets/production/2026-12-02/daily-code-051-100-78a23dabb2.jpg",
           "width": 2500,
           "height": 3400
         },
         {
           "category": "code",
-          "id": "2026-12-02-daily-code-101-150",
+          "id": "2026-12-02-daily-code-101-128",
           "kind": "overview",
-          "name": "代码资产 · 101–150",
-          "src": "assets/production/2026-12-02/daily-code-101-150.jpg",
-          "width": 2500,
-          "height": 3400
-        },
-        {
-          "category": "code",
-          "id": "2026-12-02-daily-code-151-200",
-          "kind": "overview",
-          "name": "代码资产 · 151–200",
-          "src": "assets/production/2026-12-02/daily-code-151-200.jpg",
-          "width": 2500,
-          "height": 3400
-        },
-        {
-          "category": "code",
-          "id": "2026-12-02-daily-code-201-228",
-          "kind": "overview",
-          "name": "代码资产 · 201–228",
-          "src": "assets/production/2026-12-02/daily-code-201-228.jpg",
+          "name": "代码资产 · 101–128",
+          "src": "assets/production/2026-12-02/daily-code-101-128-4ad30c678a.jpg",
           "width": 2500,
           "height": 2040
+        },
+        {
+          "category": "code",
+          "id": "2026-12-02-daily-code-prior-001-050",
+          "kind": "overview",
+          "name": "代码资产 · 12 月 1 日已入账交付 · 001–050",
+          "src": "assets/production/2026-12-02/daily-code-prior-001-050-47251b27c4.jpg",
+          "width": 2500,
+          "height": 3400
+        },
+        {
+          "category": "code",
+          "id": "2026-12-02-daily-code-prior-051-100",
+          "kind": "overview",
+          "name": "代码资产 · 12 月 1 日已入账交付 · 051–100",
+          "src": "assets/production/2026-12-02/daily-code-prior-051-100-0041384d6d.jpg",
+          "width": 2500,
+          "height": 3400
+        },
+        {
+          "category": "code",
+          "id": "2026-12-02-daily-code-prior-101-150",
+          "kind": "overview",
+          "name": "代码资产 · 12 月 1 日已入账交付 · 101–150",
+          "src": "assets/production/2026-12-02/daily-code-prior-101-150-fa6e10b952.jpg",
+          "width": 2500,
+          "height": 3400
+        },
+        {
+          "category": "code",
+          "id": "2026-12-02-daily-code-prior-151-200",
+          "kind": "overview",
+          "name": "代码资产 · 12 月 1 日已入账交付 · 151–200",
+          "src": "assets/production/2026-12-02/daily-code-prior-151-200-765ac9089f.jpg",
+          "width": 2500,
+          "height": 3400
+        },
+        {
+          "category": "code",
+          "id": "2026-12-02-daily-code-prior-201-250",
+          "kind": "overview",
+          "name": "代码资产 · 12 月 1 日已入账交付 · 201–250",
+          "src": "assets/production/2026-12-02/daily-code-prior-201-250-49e17b29eb.jpg",
+          "width": 2500,
+          "height": 3400
+        },
+        {
+          "category": "code",
+          "id": "2026-12-02-daily-code-prior-251-300",
+          "kind": "overview",
+          "name": "代码资产 · 12 月 1 日已入账交付 · 251–300",
+          "src": "assets/production/2026-12-02/daily-code-prior-251-300-c5cf227380.jpg",
+          "width": 2500,
+          "height": 3400
+        },
+        {
+          "category": "code",
+          "id": "2026-12-02-daily-code-prior-301-333",
+          "kind": "overview",
+          "name": "代码资产 · 12 月 1 日已入账交付 · 301–333",
+          "src": "assets/production/2026-12-02/daily-code-prior-301-333-b647ed6da8.jpg",
+          "width": 2500,
+          "height": 2380
         },
         {
           "category": "high",
           "id": "2026-12-02-daily-high-001-050",
           "kind": "overview",
           "name": "高标准资产 · 001–050",
-          "src": "assets/production/2026-12-02/daily-high-001-050.jpg",
+          "src": "assets/production/2026-12-02/daily-high-001-050-b5230e72c4.jpg",
           "width": 2500,
           "height": 3400
         },
         {
           "category": "high",
-          "id": "2026-12-02-daily-high-051-097",
+          "id": "2026-12-02-daily-high-051-100",
           "kind": "overview",
-          "name": "高标准资产 · 051–097",
-          "src": "assets/production/2026-12-02/daily-high-051-097.jpg",
+          "name": "高标准资产 · 051–100",
+          "src": "assets/production/2026-12-02/daily-high-051-100-009fdd1f09.jpg",
           "width": 2500,
           "height": 3400
+        },
+        {
+          "category": "high",
+          "id": "2026-12-02-daily-high-101-103",
+          "kind": "overview",
+          "name": "高标准资产 · 101–103",
+          "src": "assets/production/2026-12-02/daily-high-101-103-9c5bcc85f4.jpg",
+          "width": 1500,
+          "height": 340
+        },
+        {
+          "category": "high",
+          "id": "2026-12-02-daily-high-costway-001-050",
+          "kind": "overview",
+          "name": "高标准资产 · Costway · 001–050",
+          "src": "assets/production/2026-12-02/daily-high-costway-001-050-dfa9d111bf.jpg",
+          "width": 2500,
+          "height": 3400
+        },
+        {
+          "category": "high",
+          "id": "2026-12-02-daily-high-costway-051-060",
+          "kind": "overview",
+          "name": "高标准资产 · Costway · 051–060",
+          "src": "assets/production/2026-12-02/daily-high-costway-051-060-d636620f53.jpg",
+          "width": 2500,
+          "height": 680
         }
       ],
-      "sheets": []
+      "sheets": [],
+      "gptUsdUnits": 33331111,
+      "claudeCnyFen": 0,
+      "accountCount": 10
     }
   ]
 };
