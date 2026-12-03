@@ -182,10 +182,10 @@
         },
         {
           "acceptance": {
+            "status": "partial",
+            "passed": 1,
             "failed": null,
-            "passed": null,
-            "pending": null,
-            "status": "unregistered"
+            "pending": null
           },
           "category": "lid_head",
           "received": 250
@@ -289,9 +289,9 @@
         "registered_success_receipts": 10
       }
     ],
-    "unique_passed_assets": 356,
-    "registered_success_receipts": 367,
-    "unclassified_success_receipts": 0
+    "unique_passed_assets": 357,
+    "registered_success_receipts": 368,
+    "unclassified_success_receipts": 1
   },
   "unit": "unique_whole_asset_or_scene"
 }
