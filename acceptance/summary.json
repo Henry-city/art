@@ -183,7 +183,7 @@
         {
           "acceptance": {
             "status": "partial",
-            "passed": 8,
+            "passed": 9,
             "failed": null,
             "pending": null
           },
@@ -212,10 +212,10 @@
         },
         {
           "acceptance": {
+            "status": "partial",
+            "passed": 3,
             "failed": null,
-            "passed": 2,
-            "pending": null,
-            "status": "partial"
+            "pending": null
           },
           "category": "shake",
           "received": 257
@@ -289,9 +289,9 @@
         "registered_success_receipts": 10
       }
     ],
-    "unique_passed_assets": 366,
-    "registered_success_receipts": 377,
-    "unclassified_success_receipts": 10
+    "unique_passed_assets": 368,
+    "registered_success_receipts": 379,
+    "unclassified_success_receipts": 12
   },
   "unit": "unique_whole_asset_or_scene"
 }
