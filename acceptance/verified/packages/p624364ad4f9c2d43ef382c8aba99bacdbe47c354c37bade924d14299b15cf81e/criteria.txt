@@ -1,0 +1,532 @@
+# Standard 1
+
+"""Physics-step evidence added to, without changing, the frozen knob audit.
+
+Use ``StrictKnobAudit(model, metadata)`` as run_episode's physics_observer;
+run_episode supplies ``reset(data)`` and calls the object after every mj_step.
+Then call ``strict_check(result, audit, episode_h5, angle_degrees)``.
+"""
+
+import math
+from types import SimpleNamespace
+
+import mujoco
+import numpy as np
+
+from molmo_spaces.tasks.control_state import ControlState
+from run_knobs import ANGLE_TOL, KnobAudit, check as legacy_check
+
+
+class StrictKnobAudit(KnobAudit):
+    BEARING_FORCE_N = 0.05
+    TARGET_CONTACT_FORCE_N = 1e-8
+    MIN_BEARING_MOTION_RAD = 0.35
+    HOLD_SECONDS = 0.3
+
+    def __init__(self, model, metadata):
+        super().__init__(model, metadata)
+        # Only the original robot's rubber finger pads qualify as fingers.
+        # Gripper base, driver and linkage collisions cannot supply this proof.
+        self.finger_actor_ids = {
+            gid for gid in self.actor_ids
+            if (model.body(int(model.geom_bodyid[gid])).name or "").rsplit("/", 1)[-1]
+            in {"left_pad", "right_pad"}
+        }
+        if not self.finger_actor_ids:
+            raise ValueError("strict audit cannot identify original robot finger pads")
+        self.eef_site_id = model.site("robot_0/gripper/grasp_site").id
+        self._strict_force = np.empty(6)
+
+    def reset(self, data):
+        super().reset(data)
+        self._strict_previous_q = float(data.qpos[self.target_qadr])
+        self._strict_previous_time = float(data.time)
+        self._strict_previous_bearing = False
+        self.bearing_signed_net_motion = 0.0
+        self.bearing_max_signed_motion = 0.0
+        self.bearing_steps = 0
+        self.target_band_during_bearing = False
+        self._hold_since = None
+        self.continuous_hold_seconds = 0.0
+        self._distance_context = SimpleNamespace(
+            model=self.model, data=data, eef_site_id=self.eef_site_id,
+            contact_geom_ids=self.target_ids,
+        )
+
+    def __call__(self, data):
+        super().__call__(data)
+        now = float(data.time)
+        if now < self._strict_previous_time:
+            raise ValueError("strict audit time moved backwards; call reset(data)")
+        if now == self._strict_previous_time:
+            return
+        q = float(data.qpos[self.target_qadr])
+        bearing = False
+        target_contact = False
+        for index in range(data.ncon):
+            contact = data.contact[index]
+            actor, target = int(contact.geom1), int(contact.geom2)
+            if target in self.actor_ids:
+                actor, target = target, actor
+            if (actor not in self.actor_ids or target not in self.target_ids
+                    or contact.efc_address < 0):
+                continue
+            mujoco.mj_contactForce(self.model, data, index, self._strict_force)
+            normal = float(self._strict_force[0])
+            target_contact |= normal > self.TARGET_CONTACT_FORCE_N
+            bearing |= actor in self.finger_actor_ids and normal > self.BEARING_FORCE_N
+
+        # Both endpoints must bear load; entering contact cannot retroactively
+        # count a preceding unassisted step. Reverse travel subtracts from the
+        # same running net, including across interrupted contact intervals.
+        if bearing and self._strict_previous_bearing:
+            signed_dq = math.copysign(1.0, self.metadata["angle_degrees"]) * (
+                q - self._strict_previous_q
+            )
+            self.bearing_signed_net_motion += signed_dq
+            self.bearing_max_signed_motion = max(
+                self.bearing_max_signed_motion, self.bearing_signed_net_motion
+            )
+        if bearing:
+            self.bearing_steps += 1
+            self.target_band_during_bearing |= (
+                self.metadata["target_range"][0] <= q <= self.metadata["target_range"][1]
+            )
+
+        self._distance_context.data = data
+        distance = ControlState._eef_distance(self._distance_context)
+        delta_deg = math.degrees(q - self.reset_target_q)
+        stable = (
+            abs(delta_deg - self.metadata["angle_degrees"]) <= ANGLE_TOL
+            and self.metadata["target_range"][0] <= q <= self.metadata["target_range"][1]
+            and not target_contact
+            and distance >= float(self.metadata["retreat_distance"])
+        )
+        if stable:
+            if self._hold_since is None:
+                self._hold_since = now
+            self.continuous_hold_seconds = now - self._hold_since
+        else:
+            self._hold_since = None
+            self.continuous_hold_seconds = 0.0
+        self._strict_previous_q = q
+        self._strict_previous_time = now
+        self._strict_previous_bearing = bearing
+
+    def strict_result(self):
+        return {
+            "scope": "every physics step; original rubber finger pads only",
+            "physics_timestep_s": float(self.model.opt.timestep),
+            "bearing_force_threshold_N": self.BEARING_FORCE_N,
+            "bearing_step_count": self.bearing_steps,
+            "bearing_motion_definition": "signed dq only when both consecutive physics samples bear load; reverse dq subtracts",
+            "bearing_signed_net_motion_rad": self.bearing_signed_net_motion,
+            "bearing_max_signed_motion_rad": self.bearing_max_signed_motion,
+            "required_bearing_motion_rad": self.MIN_BEARING_MOTION_RAD,
+            "target_band_during_bearing": self.target_band_during_bearing,
+            "hold_definition": "final uninterrupted physics-step interval in target band and signed angle tolerance, no force-bearing robot-target contact, EEF-to-target surface distance at least retreat_distance",
+            "hold_contact_force_threshold_N": self.TARGET_CONTACT_FORCE_N,
+            "hold_stable_since_s": self._hold_since,
+            "post_withdrawal_continuous_hold_seconds": self.continuous_hold_seconds,
+            "required_hold_seconds": self.HOLD_SECONDS,
+        }
+
+    def result(self):
+        return {**super().result(), "strict_audit": self.strict_result()}
+
+
+def strict_check(result, audit, h5, angle):
+    """Preserve all legacy failures and require physics-step bearing/hold proof."""
+    failures, proof = legacy_check(result, audit, h5, angle)
+    if (audit.bearing_max_signed_motion + 1e-12 < audit.MIN_BEARING_MOTION_RAD
+            or not audit.target_band_during_bearing):
+        failures.append("strict_target_motion_not_grounded_in_bearing_finger_contact")
+    if audit.continuous_hold_seconds + 1e-9 < audit.HOLD_SECONDS:
+        failures.append("strict_physics_step_post_withdrawal_hold_below_0_3s")
+    result["audit"] = audit.strict_result()
+    return failures, proof
+
+
+# Standard 2
+
+"""Exact acceptance-function excerpt used by this run; imports shown for readability."""
+import math
+import h5py
+import numpy as np
+ANGLE_TOL = 1.0
+
+def check(result, audit, h5, angle):
+    """Keep the delivered task verdict and recheck whole-device mechanical evidence."""
+    final = result["final"]
+    failures = []
+    if not result["success"] or not final["triggered"] or not final["withdrawn"] or final["contact_now"]:
+        failures.append("original_turn_knob_task_did_not_pass")
+    if angle * final["delta_angle_degrees"] <= 0 or abs(final["delta_angle_degrees"] - angle) > ANGLE_TOL:
+        failures.append("final_signed_angle_outside_one_degree")
+    if audit.signed_contact_excursion < .35 or not audit.target_band_during_contact:
+        failures.append("target_angle_not_reached_during_force_bearing_gripper_contact")
+    if max(audit.non_target_peak.values(), default=0.) > 3.:
+        failures.append("non_target_contact_above_3N")
+    proof = audit.result()
+    if any(r["max_absolute_motion"] > (.0005 if r["joint_type"] == "slide" else .01)
+           for r in proof["other_joint_motion"]):
+        failures.append("non_target_joint_motion_above_tolerance")
+    if result["target_has_actuator"] or any(proof[k] > 1e-10 for k in (
+         "max_target_actuator_force_N", "max_target_applied_generalized_force_N", "max_asset_applied_body_force_or_torque")):
+        failures.append("target_actuation_or_external_force_detected")
+    with h5py.File(h5) as handle:
+        trace = handle["traj_0/control"]
+        q, t = trace["q"][:], trace["time"][:]
+        signed = np.rad2deg(q - final["initial_q"])
+        stable = ((np.abs(signed - angle) <= ANGLE_TOL) & ~trace["contact_now"][:]
+                  & trace["withdrawn"][:])
+        invalid = np.flatnonzero(~stable)
+        first = int(invalid[-1] + 1) if len(invalid) else 0
+        hold = float(t[-1] - t[first]) if first < len(t) else 0.
+        if hold + 1e-9 < .3:
+            failures.append("post_withdrawal_hold_below_expected_0_3s")
+        proof["post_withdrawal_held_seconds"] = hold
+        proof["peak_delta_deg"] = float(signed[np.argmax(abs(signed))])
+    proof.update(finger_target_steps=audit.finger_target_steps,
+                 target_band_during_contact=audit.target_band_during_contact,
+                 signed_gripper_contact_excursion_deg=math.degrees(audit.signed_contact_excursion),
+                 non_target_contacts_n=audit.non_target_peak)
+    return failures, proof
+
+
+
+# Standard 3
+
+"""Contact-grounded control task state, independent of environment/task adapters.
+
+Call ``update`` after every physics step.  This class observes MuJoCo state; it
+never writes qpos, controls, model parameters, or the simulation clock.
+"""
+
+from collections.abc import Iterable, Mapping, Sequence
+from typing import Any
+
+import mujoco
+import numpy as np
+
+
+class ControlState:
+    """Judge a physical button press/release or a knob turn and withdrawal.
+
+    Metadata has ``asset_id``, ``control_type`` (``button`` or ``knob``), and
+    ``contact_geoms`` (names of the moving surfaces). ``joint_name`` defaults to
+    ``${asset_id}_joint``. Buttons may specify ``trigger_position`` and
+    ``release_position``; knobs need ``target_range`` here or in metadata.
+    Optional knob ``angle_degrees`` is a signed change from the position recorded
+    by ``reset``; its nominal endpoint must lie in ``target_range``. The hinge
+    axis points outward from the knob face, so a negative angle means clockwise
+    when looking at that face. Labels never affect the physical verdict.
+    Optional ``min_motion`` and ``retreat_distance`` are in joint units and
+    metres, respectively. Multiple actor geoms and target geoms are supported.
+    """
+
+    def __init__(
+        self,
+        model: mujoco.MjModel,
+        data: mujoco.MjData,
+        metadata: Mapping[str, Any],
+        actor_geom_ids: Iterable[int],
+        eef_site_id: int,
+        target_range: Sequence[float] | None = None,
+    ) -> None:
+        self.model = model
+        self.data = data
+        self.asset_id = str(metadata["asset_id"])
+        self.control_type = str(metadata["control_type"])
+        if self.control_type not in ("button", "knob"):
+            raise ValueError("control_type must be 'button' or 'knob'")
+
+        joint_name = str(metadata.get("joint_name", f"{self.asset_id}_joint"))
+        self.joint_id = self._name_id(mujoco.mjtObj.mjOBJ_JOINT, joint_name)
+        expected = (
+            mujoco.mjtJoint.mjJNT_SLIDE
+            if self.control_type == "button"
+            else mujoco.mjtJoint.mjJNT_HINGE
+        )
+        if self.model.jnt_type[self.joint_id] != expected:
+            raise ValueError(f"{self.control_type} requires a scalar {expected.name} joint")
+        self.qpos_adr = int(self.model.jnt_qposadr[self.joint_id])
+
+        contact_names = metadata["contact_geoms"]
+        if isinstance(contact_names, str) or not contact_names:
+            raise ValueError("contact_geoms must be a nonempty sequence of geom names")
+        self.contact_geom_ids = frozenset(
+            self._name_id(mujoco.mjtObj.mjOBJ_GEOM, str(name)) for name in contact_names
+        )
+        self.actor_geom_ids = frozenset(int(gid) for gid in actor_geom_ids)
+        if not self.actor_geom_ids or any(
+            gid < 0 or gid >= self.model.ngeom for gid in self.actor_geom_ids
+        ):
+            raise ValueError("actor_geom_ids must contain valid actor geom ids")
+        if self.actor_geom_ids & self.contact_geom_ids:
+            raise ValueError("actor and target contact geoms must be disjoint")
+        self.eef_site_id = int(eef_site_id)
+        if not 0 <= self.eef_site_id < self.model.nsite:
+            raise ValueError("eef_site_id must be a valid site id")
+
+        self.retreat_distance = float(metadata.get("retreat_distance", 0.012))
+        if not np.isfinite(self.retreat_distance) or self.retreat_distance < 0:
+            raise ValueError("retreat_distance must be finite and nonnegative")
+
+        self.angle_degrees: float | None = None
+
+        if self.control_type == "button":
+            low, high = map(float, self.model.jnt_range[self.joint_id])
+            if not self.model.jnt_limited[self.joint_id] or high <= low:
+                raise ValueError("button requires an ordered, limited joint range")
+            self.trigger_position = float(
+                metadata.get("trigger_position", low + 0.75 * (high - low))
+            )
+            self.release_position = float(
+                metadata.get("release_position", low + 0.2 * (high - low))
+            )
+            if not (
+                np.isfinite([self.trigger_position, self.release_position]).all()
+                and low <= self.release_position < self.trigger_position <= high
+            ):
+                raise ValueError(
+                    "button positions must satisfy range low <= release < trigger <= high"
+                )
+            self.target_low, self.target_high = self.trigger_position, high
+            default_motion = 0.1 * (self.trigger_position - self.release_position)
+        else:
+            chosen_range = (
+                target_range if target_range is not None else metadata.get("target_range")
+            )
+            target = np.asarray(chosen_range, dtype=float)
+            if target.shape != (2,) or not np.isfinite(target).all() or target[1] < target[0]:
+                raise ValueError("knob target_range must contain two finite ordered positions")
+            self.target_low, self.target_high = map(float, target)
+            angle = metadata.get("angle_degrees")
+            if angle is not None:
+                self.angle_degrees = float(angle)
+                if not np.isfinite(self.angle_degrees) or self.angle_degrees == 0:
+                    raise ValueError("knob angle_degrees must be finite and nonzero")
+            default_motion = 0.03
+        self.min_motion = float(metadata.get("min_motion", default_motion))
+        if not np.isfinite(self.min_motion) or self.min_motion <= 0:
+            raise ValueError("min_motion must be finite and positive")
+        self.reset()
+
+    def _name_id(self, kind: mujoco.mjtObj, name: str) -> int:
+        object_id = mujoco.mj_name2id(self.model, kind, name)
+        if object_id < 0:
+            raise ValueError(f"MuJoCo {kind.name} is missing: {name}")
+        return object_id
+
+    def reset(self) -> None:
+        """Clear episode evidence and record the current q, without moving it."""
+        self.q = float(self.data.qpos[self.qpos_adr])
+        if not np.isfinite(self.q):
+            raise ValueError("control joint position must be finite")
+        self.initial_q = self.peak_q = self.q
+        if self.angle_degrees is not None:
+            self.target_q = self.initial_q + float(np.deg2rad(self.angle_degrees))
+            if not self.target_low - 1e-9 <= self.target_q <= self.target_high + 1e-9:
+                raise ValueError(
+                    "knob target_range must contain reset q + radians(angle_degrees)"
+                )
+        self.contact_seen = self.contact_now = False
+        self.contact_steps = 0
+        self.contact_motion = self.max_contact_force = 0.0
+        self.triggered = self.released = False
+        self._contact_origin: float | None = None
+        self._press_origin: float | None = None
+        self._last_time = float(self.data.time)
+        self.eef_distance = self._eef_distance()
+        self.withdrawn = self.eef_distance >= self.retreat_distance
+
+    def update(self) -> bool:
+        """Consume one advanced physics state and return current success.
+
+        Repeated calls at the same simulation time are harmless. Only a solver
+        contact with positive normal force counts, excluding proximity contacts
+        generated solely by a geom margin or gap.
+        """
+        now = float(self.data.time)
+        if now < self._last_time:
+            raise ValueError("simulation time moved backwards; call ControlState.reset()")
+        if now == self._last_time:
+            return self.judge_success()
+
+        previous_q = self.q
+        self.q = float(self.data.qpos[self.qpos_adr])
+        if not np.isfinite(self.q):
+            raise ValueError("control joint position must be finite")
+        self.peak_q = max(self.peak_q, self.q)
+        self.contact_now = False
+        force = np.zeros(6)
+        for i in range(self.data.ncon):
+            contact = self.data.contact[i]
+            a, b = int(contact.geom1), int(contact.geom2)
+            scoped = (
+                a in self.contact_geom_ids and b in self.actor_geom_ids
+            ) or (
+                b in self.contact_geom_ids and a in self.actor_geom_ids
+            )
+            if not scoped or contact.efc_address < 0:
+                continue
+            mujoco.mj_contactForce(self.model, self.data, i, force)
+            normal_force = max(0.0, float(force[0]))
+            if normal_force <= 1e-8:
+                continue
+            self.contact_now = True
+            self.max_contact_force = max(self.max_contact_force, normal_force)
+        if self.contact_now:
+            self.contact_steps += 1
+            if not self.contact_seen:
+                # Include the contact-producing step, whose q is already advanced.
+                self._contact_origin = self._press_origin = previous_q
+            self.contact_seen = True
+
+        if self.contact_seen:
+            self.contact_motion = max(self.contact_motion, abs(self.q - self._contact_origin))
+            self._press_origin = min(self._press_origin, self.q)
+            if self.control_type == "button":
+                if (
+                    self.q >= self.trigger_position
+                    and self.q - self._press_origin >= self.min_motion
+                ):
+                    self.triggered = True
+                self.released = self.triggered and self.q <= self.release_position
+            elif (
+                self.contact_motion >= self.min_motion
+                and self._knob_in_target()
+            ):
+                self.triggered = True
+        self.eef_distance = self._eef_distance()
+        self.withdrawn = not self.contact_now and self.eef_distance >= self.retreat_distance
+        self._last_time = now
+        return self.judge_success()
+
+    def judge_success(self) -> bool:
+        if self.control_type == "button":
+            return bool(self.triggered and self.released and self.withdrawn)
+        return bool(
+            self.triggered
+            and self._knob_in_target()
+            and self.withdrawn
+        )
+
+    def _knob_in_target(self) -> bool:
+        if not self.target_low <= self.q <= self.target_high:
+            return False
+        if self.angle_degrees is None:
+            return True
+        # Even a loose target bracket must require motion in the instructed
+        # direction relative to the actual reset state, never a fixed zero.
+        signed_motion = (self.q - self.initial_q) * np.sign(self.angle_degrees)
+        return bool(signed_motion >= self.min_motion)
+
+    def get_info(self) -> dict[str, float | int | bool]:
+        """Return compact scalar evidence suitable for rollout JSON records."""
+        info = {
+            "q": self.q,
+            "initial_q": self.initial_q,
+            "peak_q": self.peak_q,
+            "target_low": self.target_low,
+            "target_high": self.target_high,
+            "contact_seen": self.contact_seen,
+            "contact_now": self.contact_now,
+            "contact_steps": self.contact_steps,
+            "contact_motion": self.contact_motion,
+            "max_contact_force": self.max_contact_force,
+            "triggered": self.triggered,
+            "released": self.released,
+            "withdrawn": self.withdrawn,
+            "eef_distance": self.eef_distance,
+            "success": self.judge_success(),
+        }
+        if self.angle_degrees is not None:
+            info.update(
+                requested_angle_degrees=self.angle_degrees,
+                delta_angle_degrees=float(np.rad2deg(self.q - self.initial_q)),
+                target_q=self.target_q,
+            )
+        return info
+
+    def _eef_distance(self) -> float:
+        """Minimum site-to-target surface distance, clamped to zero inside.
+
+        The control assets use primitives. Other geom types use their enclosing
+        sphere, which conservatively requires withdrawal beyond the whole geom.
+        """
+        point = self.data.site_xpos[self.eef_site_id]
+        distances = []
+        for gid in self.contact_geom_ids:
+            local = self.data.geom_xmat[gid].reshape(3, 3).T @ (point - self.data.geom_xpos[gid])
+            size = self.model.geom_size[gid]
+            kind = self.model.geom_type[gid]
+            if kind == mujoco.mjtGeom.mjGEOM_SPHERE:
+                distance = np.linalg.norm(local) - size[0]
+            elif kind == mujoco.mjtGeom.mjGEOM_BOX:
+                outside = np.abs(local) - size
+                distance = np.linalg.norm(np.maximum(outside, 0)) + min(float(np.max(outside)), 0)
+            elif kind == mujoco.mjtGeom.mjGEOM_CAPSULE:
+                local[2] -= np.clip(local[2], -size[1], size[1])
+                distance = np.linalg.norm(local) - size[0]
+            elif kind == mujoco.mjtGeom.mjGEOM_CYLINDER:
+                outside = np.array([np.linalg.norm(local[:2]) - size[0], abs(local[2]) - size[1]])
+                distance = np.linalg.norm(np.maximum(outside, 0)) + min(float(np.max(outside)), 0)
+            elif kind == mujoco.mjtGeom.mjGEOM_PLANE:
+                distance = abs(local[2])
+            else:
+                distance = np.linalg.norm(local) - self.model.geom_rbound[gid]
+            distances.append(max(0.0, float(distance)))
+        return min(distances)
+
+
+# Standard 4
+
+{
+  "task": "turn_knob",
+  "requested_angle_degrees": -45.0,
+  "initial_degrees": 15.0,
+  "actual_initial_q_rad": 0.2617993877991494,
+  "target_range_rad": [
+    -0.5410520681182422,
+    -0.5061454830783556
+  ],
+  "acceptance": {
+    "angle_tolerance_degrees": 1,
+    "required_bearing_motion_rad": 0.35,
+    "bearing_force_threshold_N": 0.05,
+    "retreat_distance_m": 0.08,
+    "post_withdrawal_hold_seconds": 0.3,
+    "non_target_force_limit_N": 3,
+    "other_slide_tolerance_m": 0.0005,
+    "other_hinge_tolerance_rad": 0.01,
+    "physics_dt_s": 0.001,
+    "policy_dt_s": 0.02,
+    "target_actuator_and_external_force_limit": 1e-10,
+    "post_release_target_contact_force_threshold_N": 1e-08
+  },
+  "knob_policy": {
+    "pregrasp_distance_m": 0.09,
+    "approach_duration_s": 1.0,
+    "ingress_duration_s": 1.2,
+    "grasp_duration_s": 1.0,
+    "gripper_close_command": 230.0,
+    "max_turn_speed_rad_s": 0.6,
+    "lead_angle_rad": 0.12,
+    "position_gain": 2.5,
+    "velocity_gain_s": 0.12,
+    "slowdown_distance_rad": 0.18,
+    "min_turn_speed_rad_s": 0.025,
+    "settle_angle_tolerance_deg": 0.5,
+    "settle_speed_rad_s": 0.05,
+    "settle_duration_s": 0.15,
+    "turn_timeout_s": 8.0,
+    "release_duration_s": 0.6,
+    "retreat_distance_m": 0.15,
+    "retreat_duration_s": 1.2,
+    "hold_duration_s": 0.4,
+    "arm_speed_limit_rad_s": 1.2
+  },
+  "initialization": "passive-rest-before-measured-episode-v1"
+}
