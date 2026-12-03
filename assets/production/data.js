@@ -353,6 +353,81 @@ window.PRODUCTION_DATA = {
         }
       ],
       "sheets": []
+    },
+    {
+      "date": "2026-12-02",
+      "highStandardAdded": 97,
+      "codeAdded": 228,
+      "gptUsdUnits": 33331111,
+      "claudeCnyFen": 0,
+      "accountCount": 10,
+      "note": "按交付资产修改时间汇总北京时间当日 12:00 至次日 12:00 的产量。GPT 费用使用固定日报值。",
+      "thumbnails": [
+        {
+          "category": "code",
+          "id": "2026-12-02-daily-code-001-050",
+          "kind": "overview",
+          "name": "代码资产 · 001–050",
+          "src": "assets/production/2026-12-02/daily-code-001-050.jpg",
+          "width": 2500,
+          "height": 3400
+        },
+        {
+          "category": "code",
+          "id": "2026-12-02-daily-code-051-100",
+          "kind": "overview",
+          "name": "代码资产 · 051–100",
+          "src": "assets/production/2026-12-02/daily-code-051-100.jpg",
+          "width": 2500,
+          "height": 3400
+        },
+        {
+          "category": "code",
+          "id": "2026-12-02-daily-code-101-150",
+          "kind": "overview",
+          "name": "代码资产 · 101–150",
+          "src": "assets/production/2026-12-02/daily-code-101-150.jpg",
+          "width": 2500,
+          "height": 3400
+        },
+        {
+          "category": "code",
+          "id": "2026-12-02-daily-code-151-200",
+          "kind": "overview",
+          "name": "代码资产 · 151–200",
+          "src": "assets/production/2026-12-02/daily-code-151-200.jpg",
+          "width": 2500,
+          "height": 3400
+        },
+        {
+          "category": "code",
+          "id": "2026-12-02-daily-code-201-228",
+          "kind": "overview",
+          "name": "代码资产 · 201–228",
+          "src": "assets/production/2026-12-02/daily-code-201-228.jpg",
+          "width": 2500,
+          "height": 2040
+        },
+        {
+          "category": "high",
+          "id": "2026-12-02-daily-high-001-050",
+          "kind": "overview",
+          "name": "高标准资产 · 001–050",
+          "src": "assets/production/2026-12-02/daily-high-001-050.jpg",
+          "width": 2500,
+          "height": 3400
+        },
+        {
+          "category": "high",
+          "id": "2026-12-02-daily-high-051-097",
+          "kind": "overview",
+          "name": "高标准资产 · 051–097",
+          "src": "assets/production/2026-12-02/daily-high-051-097.jpg",
+          "width": 2500,
+          "height": 3400
+        }
+      ],
+      "sheets": []
     }
   ]
 };
