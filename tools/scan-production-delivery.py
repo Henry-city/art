@@ -129,6 +129,8 @@ for delivery in deliveries:
             "model": str(visual),
             "preview": str(preview) if preview else None,
         }
+        if category == "code" and batch and batch[0].startswith(("supplemental_", "automatic_supplemental_")):
+            row["supplemental"] = True
         if category == "high" and identity.startswith("costway-"):
             if not preview or not (folder / "visual_review.json").is_file():
                 continue

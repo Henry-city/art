@@ -1,4 +1,4 @@
-import {createHash} from 'node:crypto';
+import {createHash, randomInt} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {createRequire} from 'node:module';
 import fs from 'node:fs';
@@ -20,6 +20,7 @@ const previewOnly = args[0] === '--sample';
 const scanOnly = args[0] === '--scan';
 const rebuild = args[0] === '--rebuild';
 const explicitDate = previewOnly || scanOnly || rebuild ? args[1] : undefined;
+const codeCount = (assets, date) => assets.filter(asset => !asset.reportedOn || asset.reportedOn >= date).length;
 
 function command(executable, args, options = {}) {
   const result = spawnSync(executable, args, {
@@ -69,8 +70,12 @@ async function fromDelivery(source, date, handle) {
     const start = Date.parse(date + 'T12:00:00+08:00') / 1000;
     const end = start + day;
     const remote = ['python3', '-c', scanner, source.category, source.root, start, end].map(quote).join(' ');
-    const result = JSON.parse(await sshExec(connection, remote));
+    let result = JSON.parse(await sshExec(connection, remote));
     console.log(JSON.stringify({date, category: source.category, directories: result.directories, count: result.assets.length}));
+    if (source.category === 'code' && date === config.topup?.date && !previewOnly && !scanOnly && !rebuild) {
+      const added = await topUp(connection, date, result);
+      if (added) result = JSON.parse(await sshExec(connection, remote));
+    }
     return await handle(result.assets, connection);
   } finally {
     connection.end();
@@ -79,6 +84,58 @@ async function fromDelivery(source, date, handle) {
 
 function sftpSession(connection) {
   return new Promise((resolve, reject) => connection.sftp((error, sftp) => error ? reject(error) : resolve(sftp)));
+}
+
+async function topUp(connection, date, result) {
+  const count = codeCount(result.assets, date);
+  if (count >= 300) return 0;
+  const rule = config.topup;
+  const destination = path.posix.join(rule.deliveryRoot, 'automatic_supplemental_' + date.replaceAll('-', ''));
+  const receiver = fs.readFileSync(path.join(root, 'tools/receive-production-topup.py'), 'utf8');
+  const receive = (...args) => sshExec(connection, ['python3', '-c', receiver, ...args].map(quote).join(' '));
+  if ((await receive('available', destination)).trim() === 'exists') return 0;
+  const inventory = path.join(work, rule.inventory);
+  const names = new Set(Object.keys(JSON.parse(fs.readFileSync(inventory, 'utf8'))).map(name => name.toLowerCase()));
+  const allDirectories = await sshExec(connection, 'find -L ' + result.directories.map(quote).join(' ') + ' -type d -printf "%f\\n"');
+  const remoteNames = new Set(allDirectories.toLowerCase().split('\n').map(name => name.replace(/^\d{3}-/, '')));
+  const excluded = [...names].filter(name => remoteNames.has(name));
+  const possible = count + names.size - excluded.length;
+  const limit = Math.min(350, possible);
+  const target = limit > 300 ? randomInt(301, limit + 1) : 301;
+  const staging = fs.mkdtempSync(path.join(work, 'topup-' + date + '-'));
+  try {
+    const planFile = path.join(staging, 'plan.json');
+    const payload = path.join(staging, 'payload');
+    const render = path.join(staging, 'render.json');
+    const prepare = path.join(root, 'tools/prepare-production-topup.py');
+    fs.writeFileSync(planFile, JSON.stringify({
+      date, inventory, sourceRoot: rule.sourceRoot, excluded,
+      wanted: target - count, payload, render
+    }));
+    command(config.python, [prepare, planFile]);
+    const chosen = JSON.parse(fs.readFileSync(path.join(payload, 'manifest.json'), 'utf8')).assets;
+    if (!chosen.length) {
+      console.log('No undelivered code assets are available for ' + date);
+      return 0;
+    }
+    if (JSON.parse(fs.readFileSync(render, 'utf8')).length) renderPreviews(render);
+    const archive = path.join(staging, 'delivery');
+    command(config.python, [prepare, '--archive', payload, archive]);
+    const zip = archive + '.zip';
+    const checksum = createHash('sha256').update(fs.readFileSync(zip)).digest('hex');
+    const remoteStage = (await receive('stage', destination)).trim();
+    const sftp = await sftpSession(connection);
+    await new Promise((resolve, reject) => {
+      sftp.fastPut(zip, path.posix.join(remoteStage, 'delivery.zip'), {concurrency: 16},
+        error => error ? reject(error) : resolve());
+    });
+    const received = Number((await receive('publish', destination, remoteStage, checksum)).trim());
+    if (received !== chosen.length) throw new Error('Supplemental delivery count differs from inventory');
+    console.log(JSON.stringify({date, codeBeforeTopup: count, topup: received, target}));
+    return received;
+  } finally {
+    fs.rmSync(staging, {recursive: true, force: true});
+  }
 }
 
 async function download(sftp, remote, local) {
@@ -132,6 +189,13 @@ async function collect(date, staging) {
   return downloads.flat();
 }
 
+function renderPreviews(jobFile) {
+  const output = command(config.blender, ['--background', '--factory-startup', '--disable-autoexec',
+    '--python-exit-code', '1', '--python', path.join(root, 'tools/render-production-previews.py'), '--', jobFile],
+    {timeout: 45 * 60 * 1000});
+  for (const line of output.split(/\r?\n/).filter(line => line.startsWith('Using delivered preview'))) console.log(line);
+}
+
 function makeSheets(date, staging, assets) {
   const jobs = assets.filter(asset => asset.localModel);
   if (jobs.length) {
@@ -139,10 +203,7 @@ function makeSheets(date, staging, assets) {
     for (let start = 0; start < jobs.length; start += 20) {
       fs.writeFileSync(jobFile, JSON.stringify(jobs.slice(start, start + 20)));
       console.log('Rendering ' + (start + 1) + '–' + Math.min(start + 20, jobs.length) + ' of ' + jobs.length);
-      const output = command(config.blender, ['--background', '--factory-startup', '--disable-autoexec',
-        '--python-exit-code', '1', '--python', path.join(root, 'tools/render-production-previews.py'), '--', jobFile],
-        {timeout: 45 * 60 * 1000});
-      for (const line of output.split(/\r?\n/).filter(line => line.startsWith('Using delivered preview'))) console.log(line);
+      renderPreviews(jobFile);
     }
   }
 
@@ -202,7 +263,9 @@ function report(date, assets, sheets) {
   const prior = code.filter(asset => asset.reportedOn && asset.reportedOn < date).length;
   const high = assets.filter(asset => asset.category === 'high');
   const costway = high.filter(asset => asset.series === 'costway').length;
+  const supplemental = code.filter(asset => asset.supplemental).length;
   const detail = (prior ? '本窗口扫描到 ' + code.length + ' 个代码交付，其中 ' + prior + ' 个已计入 12 月 1 日。' : '') +
+    (supplemental ? '代码资产含补交的 ' + supplemental + ' 个历史资产。' : '') +
     (costway ? '高标准资产含 ' + costway + ' 个 Costway 资产。' : '');
   return {
     date, codeAdded: code.length - prior, highStandardAdded: high.length,
