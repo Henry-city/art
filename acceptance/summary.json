@@ -152,13 +152,13 @@
       "categories": [
         {
           "acceptance": {
-            "status": "partial",
-            "passed": 83,
             "failed": null,
-            "pending": null
+            "passed": 83,
+            "pending": null,
+            "status": "partial"
           },
           "category": "push_pull",
-          "received": 221
+          "received": 291
         },
         {
           "acceptance": {
@@ -208,7 +208,7 @@
             "status": "unregistered"
           },
           "category": "pour",
-          "received": 306
+          "received": 339
         },
         {
           "acceptance": {
@@ -218,7 +218,7 @@
             "status": "unregistered"
           },
           "category": "shake",
-          "received": 220
+          "received": 256
         },
         {
           "acceptance": {
@@ -228,7 +228,7 @@
             "status": "unregistered"
           },
           "category": "stir",
-          "received": 229
+          "received": 261
         },
         {
           "acceptance": {
@@ -248,13 +248,13 @@
             "status": "unregistered"
           },
           "category": "lid",
-          "received": 19
+          "received": 56
         }
       ],
-      "cumulative_unique": 2355,
+      "cumulative_unique": 2563,
       "production_date": null,
       "receipt_date": "2026-12-03",
-      "received": 1688
+      "received": 1896
     }
   ],
   "schema_version": 2,
@@ -278,13 +278,13 @@
       },
       {
         "task": "lever",
-        "passed_unique_assets": 0,
-        "registered_success_receipts": 0
+        "passed_unique_assets": 1,
+        "registered_success_receipts": 1
       }
     ],
     "unique_passed_assets": 177,
     "registered_success_receipts": 182,
-    "unclassified_success_receipts": 1
+    "unclassified_success_receipts": 0
   },
   "unit": "unique_whole_asset_or_scene"
 }
