@@ -27,6 +27,7 @@ try {
         if ($Date) { $arguments += $Date }
     }
     $OutputEncoding = [Text.UTF8Encoding]::new($false)
+    [Console]::OutputEncoding = $OutputEncoding
     $gitDirectory = Join-Path $env:ProgramFiles 'Git\cmd'
     $env:Path = "$gitDirectory;$env:Path"
     Push-Location -LiteralPath $repo
@@ -35,7 +36,9 @@ try {
         $stamp = Get-Date -Format o
         Add-Content -LiteralPath $log -Encoding UTF8 -Value "$stamp $Mode"
         $passwords | ConvertTo-Json -Compress | & $node @arguments 2>&1 | ForEach-Object {
-            $_.ToString() | Tee-Object -FilePath $log -Append
+            $line = $_.ToString()
+            Add-Content -LiteralPath $log -Encoding UTF8 -Value $line
+            $line
         }
         exit $LASTEXITCODE
     } finally {

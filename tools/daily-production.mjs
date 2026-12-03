@@ -162,8 +162,9 @@ function makeSheets(date, staging, assets) {
 function fetch() {
   if (git(['remote', 'get-url', '--push', 'origin']) !== config.origin ||
       git(['remote', 'get-url', 'origin']) !== config.origin) throw new Error('Unexpected Git remote');
-  git(['fetch', '--quiet', 'origin', 'refs/heads/' + config.branch]);
-  return git(['rev-parse', 'FETCH_HEAD']);
+  const remoteRef = 'refs/production/origin-' + config.branch;
+  git(['fetch', '--quiet', '--no-write-fetch-head', 'origin', '+refs/heads/' + config.branch + ':' + remoteRef]);
+  return git(['rev-parse', remoteRef]);
 }
 
 function ledger(base) {
