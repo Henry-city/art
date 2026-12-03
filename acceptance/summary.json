@@ -193,7 +193,7 @@
         {
           "acceptance": {
             "status": "partial",
-            "passed": 10,
+            "passed": 15,
             "failed": null,
             "pending": null
           },
@@ -315,8 +315,8 @@
       },
       {
         "task": "long_object_pick",
-        "passed_unique_assets": 7,
-        "registered_success_receipts": 7
+        "passed_unique_assets": 10,
+        "registered_success_receipts": 10
       },
       {
         "task": "slide_control",
@@ -324,9 +324,9 @@
         "registered_success_receipts": 0
       }
     ],
-    "unique_passed_assets": 545,
-    "registered_success_receipts": 561,
-    "unclassified_success_receipts": 32
+    "unique_passed_assets": 550,
+    "registered_success_receipts": 566,
+    "unclassified_success_receipts": 34
   },
   "unit": "unique_whole_asset_or_scene"
 }
