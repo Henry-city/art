@@ -152,10 +152,10 @@
       "categories": [
         {
           "acceptance": {
+            "status": "partial",
+            "passed": 54,
             "failed": null,
-            "passed": 49,
-            "pending": null,
-            "status": "partial"
+            "pending": null
           },
           "category": "push_pull",
           "received": 221
@@ -263,8 +263,8 @@
     "tasks": [
       {
         "task": "push_pull",
-        "passed_unique_assets": 49,
-        "registered_success_receipts": 54
+        "passed_unique_assets": 54,
+        "registered_success_receipts": 59
       },
       {
         "task": "knob",
@@ -282,10 +282,10 @@
         "registered_success_receipts": 0
       }
     ],
-    "unique_passed_assets": 142,
-    "registered_success_receipts": 147,
+    "unique_passed_assets": 147,
+    "registered_success_receipts": 152,
     "unclassified_success_receipts": 0,
-    "historical_pending_push_pull_assets": 34
+    "historical_pending_push_pull_assets": 29
   },
   "unit": "unique_whole_asset_or_scene"
 }
