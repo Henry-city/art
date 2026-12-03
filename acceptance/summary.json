@@ -162,10 +162,10 @@
         },
         {
           "acceptance": {
+            "status": "partial",
+            "passed": 2,
             "failed": null,
-            "passed": 1,
-            "pending": null,
-            "status": "partial"
+            "pending": null
           },
           "category": "controls_unspecified",
           "received": 108
@@ -218,7 +218,7 @@
             "status": "unregistered"
           },
           "category": "shake",
-          "received": 256
+          "received": 257
         },
         {
           "acceptance": {
@@ -251,10 +251,10 @@
           "received": 56
         }
       ],
-      "cumulative_unique": 2563,
+      "cumulative_unique": 2564,
       "production_date": null,
       "receipt_date": "2026-12-03",
-      "received": 1896
+      "received": 1897
     }
   ],
   "schema_version": 2,
@@ -278,12 +278,12 @@
       },
       {
         "task": "lever",
-        "passed_unique_assets": 1,
-        "registered_success_receipts": 1
+        "passed_unique_assets": 2,
+        "registered_success_receipts": 2
       }
     ],
-    "unique_passed_assets": 177,
-    "registered_success_receipts": 182,
+    "unique_passed_assets": 178,
+    "registered_success_receipts": 183,
     "unclassified_success_receipts": 0
   },
   "unit": "unique_whole_asset_or_scene"
