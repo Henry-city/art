@@ -182,10 +182,10 @@
         },
         {
           "acceptance": {
-            "status": "partial",
-            "passed": 9,
             "failed": null,
-            "pending": null
+            "passed": 9,
+            "pending": null,
+            "status": "partial"
           },
           "category": "lid_head",
           "received": 250
@@ -212,10 +212,10 @@
         },
         {
           "acceptance": {
-            "status": "partial",
-            "passed": 3,
             "failed": null,
-            "pending": null
+            "passed": 3,
+            "pending": null,
+            "status": "partial"
           },
           "category": "shake",
           "received": 257
