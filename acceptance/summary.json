@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-12-03",
+  "as_of": "2026-12-04",
   "categories": [
     {
       "key": "push_pull",
@@ -192,10 +192,10 @@
         },
         {
           "acceptance": {
-            "status": "partial",
-            "passed": 29,
             "failed": null,
-            "pending": null
+            "passed": 29,
+            "pending": null,
+            "status": "partial"
           },
           "category": "long_objects",
           "received": 114
@@ -222,10 +222,10 @@
         },
         {
           "acceptance": {
+            "status": "partial",
+            "passed": 39,
             "failed": null,
-            "passed": 37,
-            "pending": null,
-            "status": "partial"
+            "pending": null
           },
           "category": "stir",
           "received": 263
@@ -255,6 +255,64 @@
       "production_date": null,
       "receipt_date": "2026-12-03",
       "received": 1917
+    },
+    {
+      "categories": [
+        {
+          "acceptance": {
+            "failed": null,
+            "passed": null,
+            "pending": null,
+            "status": "unregistered"
+          },
+          "category": "button",
+          "received": 7
+        },
+        {
+          "acceptance": {
+            "failed": null,
+            "passed": null,
+            "pending": null,
+            "status": "unregistered"
+          },
+          "category": "lid",
+          "received": 3
+        },
+        {
+          "acceptance": {
+            "failed": null,
+            "passed": null,
+            "pending": null,
+            "status": "unregistered"
+          },
+          "category": "push_pull",
+          "received": 7
+        },
+        {
+          "acceptance": {
+            "failed": null,
+            "passed": null,
+            "pending": null,
+            "status": "unregistered"
+          },
+          "category": "shake",
+          "received": 10
+        },
+        {
+          "acceptance": {
+            "failed": null,
+            "passed": null,
+            "pending": null,
+            "status": "unregistered"
+          },
+          "category": "stir",
+          "received": 4
+        }
+      ],
+      "cumulative_unique": 2615,
+      "production_date": null,
+      "receipt_date": "2026-12-04",
+      "received": 31
     }
   ],
   "production": {
@@ -305,8 +363,8 @@
       },
       {
         "task": "stir",
-        "passed_unique_assets": 65,
-        "registered_success_receipts": 65
+        "passed_unique_assets": 67,
+        "registered_success_receipts": 67
       },
       {
         "task": "insertion",
@@ -324,9 +382,9 @@
         "registered_success_receipts": 5
       }
     ],
-    "unique_passed_assets": 1103,
-    "registered_success_receipts": 1119,
-    "unclassified_success_receipts": 26
+    "unique_passed_assets": 1105,
+    "registered_success_receipts": 1122,
+    "unclassified_success_receipts": 27
   },
   "unit": "unique_whole_asset_or_scene"
 }
