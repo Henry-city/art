@@ -163,7 +163,7 @@
         {
           "acceptance": {
             "status": "partial",
-            "passed": 14,
+            "passed": 15,
             "failed": null,
             "pending": null
           },
@@ -285,12 +285,12 @@
       },
       {
         "task": "lever",
-        "passed_unique_assets": 8,
-        "registered_success_receipts": 8
+        "passed_unique_assets": 9,
+        "registered_success_receipts": 9
       }
     ],
-    "unique_passed_assets": 351,
-    "registered_success_receipts": 362,
+    "unique_passed_assets": 352,
+    "registered_success_receipts": 363,
     "unclassified_success_receipts": 0
   },
   "unit": "unique_whole_asset_or_scene"
