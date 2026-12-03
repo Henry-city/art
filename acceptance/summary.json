@@ -193,7 +193,7 @@
         {
           "acceptance": {
             "status": "partial",
-            "passed": 26,
+            "passed": 29,
             "failed": null,
             "pending": null
           },
@@ -222,10 +222,10 @@
         },
         {
           "acceptance": {
-            "status": "partial",
-            "passed": 37,
             "failed": null,
-            "pending": null
+            "passed": 37,
+            "pending": null,
+            "status": "partial"
           },
           "category": "stir",
           "received": 263
@@ -315,8 +315,8 @@
       },
       {
         "task": "long_object_pick",
-        "passed_unique_assets": 21,
-        "registered_success_receipts": 21
+        "passed_unique_assets": 24,
+        "registered_success_receipts": 24
       },
       {
         "task": "slide_control",
@@ -324,8 +324,8 @@
         "registered_success_receipts": 5
       }
     ],
-    "unique_passed_assets": 1100,
-    "registered_success_receipts": 1116,
+    "unique_passed_assets": 1103,
+    "registered_success_receipts": 1119,
     "unclassified_success_receipts": 26
   },
   "unit": "unique_whole_asset_or_scene"
