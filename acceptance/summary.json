@@ -242,10 +242,10 @@
         },
         {
           "acceptance": {
+            "status": "partial",
+            "passed": 4,
             "failed": null,
-            "passed": null,
-            "pending": null,
-            "status": "unregistered"
+            "pending": null
           },
           "category": "lid",
           "received": 56
@@ -290,8 +290,8 @@
       },
       {
         "task": "open_close",
-        "passed_unique_assets": 27,
-        "registered_success_receipts": 27
+        "passed_unique_assets": 31,
+        "registered_success_receipts": 31
       },
       {
         "task": "shake",
@@ -324,8 +324,8 @@
         "registered_success_receipts": 0
       }
     ],
-    "unique_passed_assets": 400,
-    "registered_success_receipts": 411,
+    "unique_passed_assets": 404,
+    "registered_success_receipts": 415,
     "unclassified_success_receipts": 1
   },
   "unit": "unique_whole_asset_or_scene"
