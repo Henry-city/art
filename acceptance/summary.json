@@ -193,7 +193,7 @@
         {
           "acceptance": {
             "status": "partial",
-            "passed": 8,
+            "passed": 9,
             "failed": null,
             "pending": null
           },
@@ -324,9 +324,9 @@
         "registered_success_receipts": 0
       }
     ],
-    "unique_passed_assets": 543,
-    "registered_success_receipts": 559,
-    "unclassified_success_receipts": 30
+    "unique_passed_assets": 544,
+    "registered_success_receipts": 560,
+    "unclassified_success_receipts": 31
   },
   "unit": "unique_whole_asset_or_scene"
 }
