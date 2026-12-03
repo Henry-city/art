@@ -223,7 +223,7 @@
         {
           "acceptance": {
             "status": "partial",
-            "passed": 82,
+            "passed": 84,
             "failed": null,
             "pending": null
           },
@@ -373,8 +373,8 @@
       },
       {
         "task": "stir",
-        "passed_unique_assets": 111,
-        "registered_success_receipts": 111
+        "passed_unique_assets": 113,
+        "registered_success_receipts": 113
       },
       {
         "task": "insertion",
@@ -392,8 +392,8 @@
         "registered_success_receipts": 5
       }
     ],
-    "unique_passed_assets": 1221,
-    "registered_success_receipts": 1241,
+    "unique_passed_assets": 1223,
+    "registered_success_receipts": 1243,
     "unclassified_success_receipts": 83
   },
   "unit": "unique_whole_asset_or_scene"
