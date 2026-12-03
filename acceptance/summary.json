@@ -66,10 +66,10 @@
         },
         {
           "acceptance": {
+            "status": "partial",
+            "passed": 68,
             "failed": null,
-            "passed": 1,
-            "pending": null,
-            "status": "partial"
+            "pending": null
           },
           "category": "button",
           "received": 158
@@ -280,8 +280,8 @@
       },
       {
         "task": "button",
-        "passed_unique_assets": 1,
-        "registered_success_receipts": 1
+        "passed_unique_assets": 70,
+        "registered_success_receipts": 70
       },
       {
         "task": "lever",
@@ -289,8 +289,8 @@
         "registered_success_receipts": 2
       }
     ],
-    "unique_passed_assets": 178,
-    "registered_success_receipts": 183,
+    "unique_passed_assets": 245,
+    "registered_success_receipts": 252,
     "unclassified_success_receipts": 0
   },
   "unit": "unique_whole_asset_or_scene"
