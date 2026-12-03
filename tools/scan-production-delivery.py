@@ -11,7 +11,7 @@ root = Path(location)
 excluded = {"meshes", "collision_meshes", "configuration", "textures",
             "references", "trajectories", "contact-sheets", "provenance",
             "dependencies", "evidence", "tests", "assetlib", "renders"}
-previews = ("comparison.jpg", "front.png", "open.png", "preview.jpg", "preview.png",
+previews = ("delivery-preview.png", "comparison.jpg", "front.png", "open.png", "preview.jpg", "preview.png",
             "thumbnail.webp", "render.png", "closed.png")
 models = (".usd", ".usda", ".usdc", ".blend", ".glb")
 
@@ -126,7 +126,7 @@ for delivery in deliveries:
             if not preview or not (folder / "visual_review.json").is_file():
                 continue
             row["series"] = "costway"
-        if category == "code" and identity.startswith("pour/"):
+        if category == "code" and identity.startswith("pour/") and (not preview or preview.name != "delivery-preview.png"):
             trial = folder / "pour_trial.json"
             if trial.is_file() and visual.name == "assembly.glb":
                 evidence = json.loads(trial.read_text(encoding="utf-8"))

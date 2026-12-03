@@ -217,7 +217,7 @@ function publish(date, staging, assets, sheets) {
     const parent = fetch();
     const data = ledger(parent);
     const existing = data.records.find(record => record.date === date);
-    if (existing && !rebuild) {
+    if (existing && !existing.pendingDaily && !rebuild) {
       console.log(date + ' is already published.');
       return;
     }
@@ -273,7 +273,8 @@ async function main() {
   if (args.length && (!previewOnly && !scanOnly && !rebuild || args.length > 2) || rebuild && !explicitDate) throw new Error('Unknown job arguments');
   const latest = completedDate();
   if (explicitDate && (!C.validDate(explicitDate) || explicitDate > latest)) throw new Error('Invalid or unfinished report date');
-  const published = previewOnly || scanOnly || rebuild ? [] : ledger(fetch()).records.map(record => record.date);
+  const published = previewOnly || scanOnly || rebuild ? [] : ledger(fetch()).records
+    .filter(record => !record.pendingDaily).map(record => record.date);
   const first = explicitDate || (previewOnly || scanOnly ? latest : config.firstDate);
   for (let date = first; date <= (explicitDate || latest); date = new Date(Date.parse(date) + day * 1000).toISOString().slice(0, 10)) {
     if (published.includes(date)) continue;

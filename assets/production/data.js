@@ -500,6 +500,55 @@ window.PRODUCTION_DATA = {
       "gptUsdUnits": 33331111,
       "claudeCnyFen": 0,
       "accountCount": 10
+    },
+    {
+      "date": "2026-12-03",
+      "highStandardAdded": 0,
+      "codeAdded": 200,
+      "gptUsdUnits": 33331111,
+      "claudeCnyFen": 0,
+      "accountCount": 10,
+      "note": "??? 200 ??????????????????????????????",
+      "pendingDaily": true,
+      "thumbnails": [
+        {
+          "id": "2026-12-03-daily-code-supplemental-001-050",
+          "category": "code",
+          "kind": "overview",
+          "name": "???????? ? 001?050",
+          "src": "assets/production/2026-12-03/daily-code-supplemental-001-050-b002c797d5.jpg",
+          "width": 2500,
+          "height": 3400
+        },
+        {
+          "id": "2026-12-03-daily-code-supplemental-051-100",
+          "category": "code",
+          "kind": "overview",
+          "name": "???????? ? 051?100",
+          "src": "assets/production/2026-12-03/daily-code-supplemental-051-100-5aef8a3912.jpg",
+          "width": 2500,
+          "height": 3400
+        },
+        {
+          "id": "2026-12-03-daily-code-supplemental-101-150",
+          "category": "code",
+          "kind": "overview",
+          "name": "???????? ? 101?150",
+          "src": "assets/production/2026-12-03/daily-code-supplemental-101-150-4ec565bf7d.jpg",
+          "width": 2500,
+          "height": 3400
+        },
+        {
+          "id": "2026-12-03-daily-code-supplemental-151-200",
+          "category": "code",
+          "kind": "overview",
+          "name": "???????? ? 151?200",
+          "src": "assets/production/2026-12-03/daily-code-supplemental-151-200-a0758f483e.jpg",
+          "width": 2500,
+          "height": 3400
+        }
+      ],
+      "sheets": []
     }
   ]
 };

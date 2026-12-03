@@ -28,6 +28,7 @@ else {
     claudeCnyFen: core.decimalUnits(input.claudeCny, 2),
     accountCount: input.accountCount,
     note: input.note || '',
+    ...(input.pendingDaily === true ? {pendingDaily: true} : {}),
     thumbnails: input.thumbnails ?? existing?.thumbnails ?? [],
     sheets: input.sheets ?? existing?.sheets ?? []
   };
