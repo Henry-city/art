@@ -64,7 +64,7 @@ main { padding-bottom: 2rem; }
 .error { color: #ffc5bc; }
 
 .directory-tools { display: flex; flex-wrap: wrap; gap: .75rem 1rem; align-items: center; margin: .85rem 0; }
-.directory-tools input, .directory-tools select, .filter-bar input, .filter-bar select {
+.directory-tools input[type="search"], .directory-tools select, .filter-bar input, .filter-bar select {
   min-height: 2.65rem;
   min-width: 0;
   width: 100%;
@@ -74,8 +74,10 @@ main { padding-bottom: 2rem; }
   border-radius: .4rem;
   padding: .45rem .7rem;
 }
-.directory-tools input { width: min(100%, 21rem); }
+.directory-tools input[type="search"] { width: min(100%, 21rem); }
 .directory-tools select { width: min(100%, 14rem); }
+.evidence-filter { display: inline-flex; gap: .45rem; align-items: center; color: var(--muted); font-size: .875rem; cursor: pointer; }
+.evidence-filter input { accent-color: var(--accent); }
 .filter-count { font-size: .8125rem; }
 .package-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: .85rem; }
 .package-tile {

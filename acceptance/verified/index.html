@@ -7,8 +7,8 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
   <title>已验收资产 · 资产接收与验收</title>
-  <link rel="stylesheet" href="./style.css?v=20261204-all-assets">
-  <script type="module" src="./app.js?v=20261204-all-assets"></script>
+  <link rel="stylesheet" href="./style.css?v=20261204-evidence-media">
+  <script type="module" src="./app.js?v=20261204-evidence-media"></script>
 </head>
 <body>
 <a class="skip-link" href="#main">跳到主要内容</a>
@@ -30,6 +30,7 @@
       <label for="package-search" class="sr-only">搜索资产名称</label>
       <input id="package-search" type="search" placeholder="搜索资产名称" maxlength="160">
       <select id="category-filter" aria-label="筛选资产类别" hidden><option value="">全部类别</option></select>
+      <label class="evidence-filter"><input id="with-evidence" type="checkbox"> 有验收视频和模型</label>
       <p class="filter-count" id="package-results" role="status"></p>
     </div>
     <div id="packages" class="package-grid"></div>

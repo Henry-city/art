@@ -80,7 +80,9 @@ export function validatePackage(data, item) {
     ids.add(asset.id);
     if (asset.policy && asset.policy.preview !== undefined && (typeof asset.policy.preview !== 'string' || asset.policy.preview.length > 6000 || asset.policy.preview.split('\n').length > 80 || /[\u0000-\u0008\u000b-\u001f\u007f]/.test(asset.policy.preview))) fail('policy 核心代码摘录超出限制。');
     return { id: asset.id, name: asset.name, category: asset.category, acceptedAt: asset.acceptedAt,
-      asset: link(asset.asset, item.catalog), policy: { ...link(asset.policy, item.catalog), preview: asset.policy.preview }, criteria: link(asset.criteria, item.catalog),
+      asset: link(asset.asset, item.catalog),
+      policy: asset.policy === undefined ? undefined : { ...link(asset.policy, item.catalog), preview: asset.policy.preview },
+      criteria: asset.criteria === undefined ? undefined : link(asset.criteria, item.catalog),
       appearance: appearance(asset.appearance, item.catalog),
       videos: { shoulder: videoInfo(asset.videos.shoulder, item.catalog), wrist: videoInfo(asset.videos.wrist, item.catalog) } };
   });
@@ -158,8 +160,9 @@ function assetCard(asset, showName = true) {
   if (showName) head.append(el('h3', '', asset.name));
   head.append(el('p', 'asset-id', asset.id), el('p', 'asset-meta', `${asset.category} · 验收于 ${asset.acceptedAt}`));
   const links = el('div', 'asset-links');
-  links.append(anchor(asset.asset), anchor(asset.policy), anchor(asset.criteria)); head.append(links);
-  if (asset.policy.preview) {
+  links.append(...[asset.asset, asset.policy, asset.criteria].filter(Boolean).map(anchor));
+  head.append(links);
+  if (asset.policy && asset.policy.preview) {
     const codeDetails = el('details', 'policy-details'); codeDetails.append(el('summary', '', '查看 policy 核心代码'));
     const code = el('code', '', asset.policy.preview); const pre = el('pre', 'policy-code'); pre.tabIndex = 0; pre.setAttribute('aria-label', 'policy 核心代码摘录'); pre.append(code);
     codeDetails.append(pre); head.append(codeDetails);
@@ -210,8 +213,9 @@ function assetTile(item) {
   else tile.append(el('span', 'tile-appearance appearance-unavailable', '暂无外观图'));
   const description = el('span', 'tile-description');
   const metadata = [item.category, `验收于 ${item.acceptedAt}`].filter(Boolean).join(' · ');
+  const label = item.packages.length ? `${metadata} · 视频与模型` : metadata;
   description.append(el('span', 'package-title', item.title),
-    el('span', 'package-meta', metadata));
+    el('span', 'package-meta', label));
   tile.append(description);
 
   function openAsset() {
@@ -230,7 +234,10 @@ function assetTile(item) {
     };
     if (item.appearance) content.append(appearanceImage(item.appearance, `${item.title}的外观`, 'detail-appearance'));
     content.append(el('p', 'asset-meta', metadata));
-    if (!item.packages.length) return;
+    if (!item.packages.length) {
+      content.append(el('p', 'asset-meta', '双视角视频和模型已保存于团队验收目录。'));
+      return;
+    }
 
     const evidence = el('div', 'asset-evidence');
     if (item.packages.length > 1) {
@@ -278,6 +285,7 @@ function renderDirectory(items, unit) {
   const toolbar = $('directory-tools');
   const search = $('package-search');
   const filter = $('category-filter');
+  const withEvidence = $('with-evidence');
   const more = $('package-more');
   const list = $('packages');
   const count = $('package-results');
@@ -295,6 +303,7 @@ function renderDirectory(items, unit) {
   function refresh() {
     const query = search.value.trim().toLocaleLowerCase();
     matched = items.filter((item) => (!filter.value || item.category === filter.value) &&
+      (!withEvidence.checked || item.packages.length) &&
       `${item.title} ${item.category || ''}`.toLocaleLowerCase().includes(query));
     shown = 0;
     list.replaceChildren();
@@ -309,6 +318,7 @@ function renderDirectory(items, unit) {
   });
   search.addEventListener('input', refresh);
   filter.addEventListener('change', refresh);
+  withEvidence.addEventListener('change', refresh);
   more.addEventListener('click', () => appendPage(true));
   toolbar.hidden = false;
   appendPage();
