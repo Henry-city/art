@@ -152,10 +152,10 @@
       "categories": [
         {
           "acceptance": {
-            "status": "partial",
-            "passed": 38,
             "failed": null,
-            "pending": null
+            "passed": 38,
+            "pending": null,
+            "status": "partial"
           },
           "category": "push_pull",
           "received": 298
@@ -243,7 +243,7 @@
         {
           "acceptance": {
             "status": "partial",
-            "passed": 36,
+            "passed": 37,
             "failed": null,
             "pending": null
           },
@@ -276,7 +276,7 @@
             "status": "unregistered"
           },
           "category": "lid",
-          "received": 16
+          "received": 18
         },
         {
           "acceptance": {
@@ -286,7 +286,7 @@
             "status": "unregistered"
           },
           "category": "push_pull",
-          "received": 7
+          "received": 21
         },
         {
           "acceptance": {
@@ -296,7 +296,7 @@
             "status": "unregistered"
           },
           "category": "shake",
-          "received": 10
+          "received": 28
         },
         {
           "acceptance": {
@@ -306,7 +306,7 @@
             "status": "unregistered"
           },
           "category": "stir",
-          "received": 12
+          "received": 20
         },
         {
           "acceptance": {
@@ -319,10 +319,10 @@
           "received": 9
         }
       ],
-      "cumulative_unique": 2648,
+      "cumulative_unique": 2690,
       "production_date": null,
       "receipt_date": "2026-12-04",
-      "received": 64
+      "received": 106
     }
   ],
   "production": {
@@ -392,9 +392,9 @@
         "registered_success_receipts": 5
       }
     ],
-    "unique_passed_assets": 1208,
-    "registered_success_receipts": 1229,
-    "unclassified_success_receipts": 88
+    "unique_passed_assets": 1209,
+    "registered_success_receipts": 1230,
+    "unclassified_success_receipts": 89
   },
   "unit": "unique_whole_asset_or_scene"
 }
