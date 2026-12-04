@@ -242,10 +242,10 @@
         },
         {
           "acceptance": {
-            "status": "partial",
-            "passed": 39,
             "failed": null,
-            "pending": null
+            "passed": 39,
+            "pending": null,
+            "status": "partial"
           },
           "category": "lid",
           "received": 61
@@ -326,75 +326,75 @@
     }
   ],
   "production": {
-    "as_of": "2026-12-02",
-    "code": 2849,
-    "code_added": 328,
-    "high_standard": 471,
-    "high_standard_added": 163
+    "as_of": "2026-12-03",
+    "code": 3129,
+    "code_added": 280,
+    "high_standard": 535,
+    "high_standard_added": 64
   },
   "schema_version": 2,
   "task_acceptance": {
     "counting_basis": "validated_policy_pass_receipts",
+    "registered_success_receipts": 1232,
     "tasks": [
       {
-        "task": "push_pull",
         "passed_unique_assets": 38,
-        "registered_success_receipts": 43
+        "registered_success_receipts": 43,
+        "task": "push_pull"
       },
       {
-        "task": "knob",
         "passed_unique_assets": 97,
-        "registered_success_receipts": 97
+        "registered_success_receipts": 97,
+        "task": "knob"
       },
       {
-        "task": "button",
         "passed_unique_assets": 172,
-        "registered_success_receipts": 172
+        "registered_success_receipts": 172,
+        "task": "button"
       },
       {
-        "task": "lever",
         "passed_unique_assets": 10,
-        "registered_success_receipts": 10
+        "registered_success_receipts": 10,
+        "task": "lever"
       },
       {
-        "task": "open_close",
         "passed_unique_assets": 172,
-        "registered_success_receipts": 172
+        "registered_success_receipts": 172,
+        "task": "open_close"
       },
       {
-        "task": "shake",
         "passed_unique_assets": 201,
-        "registered_success_receipts": 201
+        "registered_success_receipts": 201,
+        "task": "shake"
       },
       {
-        "task": "pour",
         "passed_unique_assets": 159,
-        "registered_success_receipts": 159
+        "registered_success_receipts": 159,
+        "task": "pour"
       },
       {
-        "task": "stir",
         "passed_unique_assets": 139,
-        "registered_success_receipts": 139
+        "registered_success_receipts": 139,
+        "task": "stir"
       },
       {
-        "task": "insertion",
         "passed_unique_assets": 100,
-        "registered_success_receipts": 100
+        "registered_success_receipts": 100,
+        "task": "insertion"
       },
       {
-        "task": "long_object_pick",
         "passed_unique_assets": 43,
-        "registered_success_receipts": 43
+        "registered_success_receipts": 43,
+        "task": "long_object_pick"
       },
       {
-        "task": "slide_control",
         "passed_unique_assets": 5,
-        "registered_success_receipts": 5
+        "registered_success_receipts": 5,
+        "task": "slide_control"
       }
     ],
-    "unique_passed_assets": 1211,
-    "registered_success_receipts": 1232,
-    "unclassified_success_receipts": 91
+    "unclassified_success_receipts": 91,
+    "unique_passed_assets": 1211
   },
   "unit": "unique_whole_asset_or_scene"
 }
