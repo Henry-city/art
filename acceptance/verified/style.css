@@ -64,7 +64,7 @@ main { padding-bottom: 2rem; }
 .error { color: #ffc5bc; }
 
 .directory-tools { display: flex; flex-wrap: wrap; gap: .75rem 1rem; align-items: center; margin: .85rem 0; }
-.directory-tools input, .filter-bar input, .filter-bar select {
+.directory-tools input, .directory-tools select, .filter-bar input, .filter-bar select {
   min-height: 2.65rem;
   min-width: 0;
   width: 100%;
@@ -75,6 +75,7 @@ main { padding-bottom: 2rem; }
   padding: .45rem .7rem;
 }
 .directory-tools input { width: min(100%, 21rem); }
+.directory-tools select { width: min(100%, 14rem); }
 .filter-count { font-size: .8125rem; }
 .package-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: .85rem; }
 .package-tile {
@@ -89,7 +90,7 @@ main { padding-bottom: 2rem; }
   border-radius: .65rem;
 }
 .package-tile:hover { border-color: #8db9ff; background: #1a2b43; }
-.tile-appearance, .asset-appearance {
+.tile-appearance, .asset-appearance, .detail-appearance {
   display: block;
   width: 100%;
   height: auto;
@@ -117,6 +118,8 @@ dialog::backdrop { background: #050910bf; }
 .dialog-head h2 { overflow-wrap: anywhere; }
 .dialog-head button { flex: none; }
 .package-content { padding: .9rem 1rem 1rem; }
+.detail-appearance { max-width: 24rem; border-radius: .45rem; }
+.asset-evidence, .package-content > .filter-bar { margin-top: .9rem; }
 .filter-bar { display: flex; flex-wrap: wrap; gap: .65rem; margin-bottom: .6rem; }
 .filter-bar label { display: grid; gap: .3rem; flex: 1 1 13rem; font-size: .875rem; color: var(--muted); }
 .asset-list { display: grid; gap: 1rem; margin-top: .75rem; }

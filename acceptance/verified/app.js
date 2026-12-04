@@ -49,7 +49,28 @@ export function validateIndex(data, base) {
   if (data.uniqueAssetCount !== undefined && (!Number.isSafeInteger(data.uniqueAssetCount) || data.uniqueAssetCount < minimum || data.uniqueAssetCount > total)) fail('已展示资产数量不符合约定。');
   const publicCount = data.uniqueAssetCount === undefined ? minimum : data.uniqueAssetCount;
   if (data.acceptedAssetCount !== undefined && (!Number.isSafeInteger(data.acceptedAssetCount) || data.acceptedAssetCount < publicCount)) fail('累计验收数量不符合约定。');
-  return { generatedAt: data.generatedAt, uniqueAssetCount: data.uniqueAssetCount, acceptedAssetCount: data.acceptedAssetCount, packages };
+  let assets;
+  if (data.assets !== undefined) {
+    if (!Array.isArray(data.assets) || data.assets.length !== data.acceptedAssetCount) fail('资产外观目录与验收通过数不一致。');
+    const packageById = new Map(packages.map((item) => [item.id, item]));
+    const assetKeys = new Set();
+    assets = data.assets.map((item) => {
+      if (!record(item) || typeof item.key !== 'string' || !/^a[0-9a-f]{64}$/.test(item.key) || assetKeys.has(item.key) ||
+          !text(item.title, 160) || !text(item.category, 80) || !date(item.acceptedAt) ||
+          !Array.isArray(item.packages) || new Set(item.packages).size !== item.packages.length ||
+          item.packages.some((key) => !packageById.has(key))) fail('资产外观条目信息不完整。');
+      assetKeys.add(item.key);
+      const evidence = item.packages.map((key) => packageById.get(key));
+      let picture;
+      if (item.appearance !== undefined) {
+        picture = resourceURL(item.appearance, base);
+        const fixedPath = new RegExp(`^\\./appearances/${item.key}\\.webp\\?v=[0-9a-f]{20}$`);
+        if (!fixedPath.test(item.appearance) && !evidence.some((entry) => entry.appearance === picture)) fail('外观图路径与资产不匹配。');
+      }
+      return { title: item.title, category: item.category, acceptedAt: item.acceptedAt, appearance: picture, packages: evidence };
+    });
+  }
+  return { generatedAt: data.generatedAt, uniqueAssetCount: data.uniqueAssetCount, acceptedAssetCount: data.acceptedAssetCount, packages, assets };
 }
 export function validatePackage(data, item) {
   if (!record(data) || data.schemaVersion !== 1 || data.id !== item.id || data.title !== item.title || data.acceptedAt !== item.acceptedAt || !Array.isArray(data.assets) || data.assets.length !== item.assetCount) fail('验收包与目录摘要不一致。');
@@ -181,48 +202,82 @@ function renderAssets(content, assets, packageTitle) {
   search.addEventListener('input', refresh); category.addEventListener('change', refresh);
   content.append(filters, count, list, more); refresh();
 }
-function packageTile(item) {
-  const tile = action('', openPackage);
+function assetTile(item) {
+  const tile = action('', openAsset);
   tile.className = 'package-tile';
   tile.setAttribute('aria-haspopup', 'dialog');
   if (item.appearance) tile.append(appearanceImage(item.appearance, '', 'tile-appearance'));
   else tile.append(el('span', 'tile-appearance appearance-unavailable', '暂无外观图'));
   const description = el('span', 'tile-description');
+  const metadata = [item.category, `验收于 ${item.acceptedAt}`].filter(Boolean).join(' · ');
   description.append(el('span', 'package-title', item.title),
-    el('span', 'package-meta', `验收于 ${item.acceptedAt}`));
+    el('span', 'package-meta', metadata));
   tile.append(description);
 
-  function openPackage() {
+  function openAsset() {
     const dialog = $('package-dialog');
     const content = el('div', 'package-content');
+    const detail = $('package-detail');
     $('package-dialog-title').textContent = item.title;
-    $('package-detail').replaceChildren(content);
+    stopVideos(detail);
+    detail.replaceChildren(content);
     $('close-package-dialog').onclick = () => dialog.close();
     dialog.showModal();
-    dialog.addEventListener('close', () => {
-      content.querySelectorAll('video').forEach((video) => video.pause());
+    dialog.onclose = () => {
+      if (dialog.open) return;
+      stopVideos(content);
       content.remove();
-    }, { once: true });
-    loadPackage(content, dialog);
+    };
+    if (item.appearance) content.append(appearanceImage(item.appearance, `${item.title}的外观`, 'detail-appearance'));
+    content.append(el('p', 'asset-meta', metadata));
+    if (!item.packages.length) return;
+
+    const evidence = el('div', 'asset-evidence');
+    if (item.packages.length > 1) {
+      const filters = el('div', 'filter-bar');
+      const label = el('label', '', '公开验收记录');
+      const select = document.createElement('select');
+      item.packages.forEach((pack, i) => {
+        const option = el('option', '', `${pack.title} · ${pack.acceptedAt}`);
+        option.value = String(i);
+        select.append(option);
+      });
+      select.addEventListener('change', () => showEvidence(evidence, item.packages[Number(select.value)]));
+      label.append(select);
+      filters.append(label);
+      content.append(filters);
+    }
+    content.append(evidence);
+    showEvidence(evidence, item.packages[0]);
   }
-  async function loadPackage(content, dialog) {
+  return tile;
+}
+function stopVideos(content) {
+  content.querySelectorAll('video').forEach((video) => video.pause());
+}
+function showEvidence(container, item) {
+  stopVideos(container);
+  const content = el('div');
+  container.replaceChildren(content);
+  async function loadPackage() {
     const status = el('p', 'package-status', '正在读取资产清单…'); status.setAttribute('role', 'status');
     content.replaceChildren(status);
     try {
       const assets = validatePackage(await readJSON(item.catalog), item);
-      if (!dialog.open || !content.isConnected) return;
+      if (!content.isConnected) return;
       content.replaceChildren();
-      renderAssets(content, assets, item.title);
+      renderAssets(content, assets.map((asset) => ({ ...asset, appearance: undefined })), item.title);
     } catch (_) {
       status.textContent = '资产清单暂不可用或格式不匹配。'; status.classList.add('error');
-      status.append(action('重试读取', () => loadPackage(content, dialog)));
+      status.append(action('重试读取', loadPackage));
     }
   }
-  return tile;
+  loadPackage();
 }
-function renderDirectory(items) {
+function renderDirectory(items, unit) {
   const toolbar = $('directory-tools');
   const search = $('package-search');
+  const filter = $('category-filter');
   const more = $('package-more');
   const list = $('packages');
   const count = $('package-results');
@@ -230,20 +285,30 @@ function renderDirectory(items) {
   let matched = items;
 
   function appendPage(focus = false) {
-    const tiles = matched.slice(shown, shown + PAGE_SIZE).map(packageTile);
+    const tiles = matched.slice(shown, shown + PAGE_SIZE).map(assetTile);
     list.append(...tiles);
     shown += tiles.length;
-    count.textContent = matched.length ? `已显示 ${shown} / ${matched.length} 个验收包` : '没有匹配的验收包。';
+    count.textContent = matched.length ? `已显示 ${shown} / ${matched.length} 个${unit}` : `没有匹配的${unit}。`;
     more.hidden = shown >= matched.length;
     if (focus && tiles.length) tiles[0].focus();
   }
-  search.addEventListener('input', () => {
+  function refresh() {
     const query = search.value.trim().toLocaleLowerCase();
-    matched = items.filter(({ title }) => title.toLocaleLowerCase().includes(query));
+    matched = items.filter((item) => (!filter.value || item.category === filter.value) &&
+      `${item.title} ${item.category || ''}`.toLocaleLowerCase().includes(query));
     shown = 0;
     list.replaceChildren();
     appendPage();
+  }
+  const categories = [...new Set(items.map((item) => item.category).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'zh-CN'));
+  filter.hidden = !categories.length;
+  categories.forEach((category) => {
+    const option = el('option', '', category);
+    option.value = category;
+    filter.append(option);
   });
+  search.addEventListener('input', refresh);
+  filter.addEventListener('change', refresh);
   more.addEventListener('click', () => appendPage(true));
   toolbar.hidden = false;
   appendPage();
@@ -254,12 +319,14 @@ async function start() {
     const catalogURL = new URL('./catalog.json', rootURL).href;
     const data = validateIndex(await readJSON(catalogURL), catalogURL);
     $('accepted-count').textContent = data.acceptedAssetCount === undefined ? '—' : data.acceptedAssetCount.toLocaleString('zh-CN');
-    $('asset-count').textContent = data.uniqueAssetCount === undefined ? '—' : data.uniqueAssetCount.toLocaleString('zh-CN');
+    const shown = data.assets === undefined ? data.uniqueAssetCount : data.assets.length;
+    $('asset-count').textContent = shown === undefined ? '—' : shown.toLocaleString('zh-CN');
     $('package-count').textContent = data.packages.length.toLocaleString('zh-CN');
     const stamp = new Date(data.generatedAt);
     $('updated').textContent = `目录更新于 ${stamp.toISOString().replace('T', ' ').replace(/\.\d{3}Z$/, ' UTC')}`;
-    if (!data.packages.length) { status.textContent = '暂无已发布的验收包。授权条目加入目录后会显示在这里。'; return; }
-    renderDirectory(data.packages);
+    const items = data.assets || data.packages.map((pack) => ({ ...pack, packages: [pack] }));
+    if (!items.length) { status.textContent = '暂无已验收资产。'; return; }
+    renderDirectory(items, data.assets ? '资产' : '验收包');
     status.hidden = true;
   } catch (_) {
     $('updated').textContent = '目录暂不可用';
