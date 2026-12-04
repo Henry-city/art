@@ -266,7 +266,7 @@
             "status": "unregistered"
           },
           "category": "button",
-          "received": 15
+          "received": 18
         },
         {
           "acceptance": {
@@ -286,7 +286,7 @@
             "status": "unregistered"
           },
           "category": "push_pull",
-          "received": 21
+          "received": 31
         },
         {
           "acceptance": {
@@ -306,7 +306,7 @@
             "status": "unregistered"
           },
           "category": "stir",
-          "received": 26
+          "received": 32
         },
         {
           "acceptance": {
@@ -317,12 +317,22 @@
           },
           "category": "knob",
           "received": 9
+        },
+        {
+          "acceptance": {
+            "failed": null,
+            "passed": null,
+            "pending": null,
+            "status": "unregistered"
+          },
+          "category": "controls_unspecified",
+          "received": 3
         }
       ],
-      "cumulative_unique": 2712,
+      "cumulative_unique": 2734,
       "production_date": null,
       "receipt_date": "2026-12-04",
-      "received": 128
+      "received": 150
     }
   ],
   "production": {
