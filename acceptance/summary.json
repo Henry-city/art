@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-12-04",
+  "as_of": "2026-12-05",
   "categories": [
     {
       "key": "push_pull",
@@ -343,6 +343,74 @@
       "production_date": null,
       "receipt_date": "2026-12-04",
       "received": 186
+    },
+    {
+      "categories": [
+        {
+          "acceptance": {
+            "failed": null,
+            "passed": null,
+            "pending": null,
+            "status": "unregistered"
+          },
+          "category": "button_knob",
+          "received": 1
+        },
+        {
+          "acceptance": {
+            "failed": null,
+            "passed": null,
+            "pending": null,
+            "status": "unregistered"
+          },
+          "category": "controls_unspecified",
+          "received": 1
+        },
+        {
+          "acceptance": {
+            "failed": null,
+            "passed": null,
+            "pending": null,
+            "status": "unregistered"
+          },
+          "category": "knob",
+          "received": 1
+        },
+        {
+          "acceptance": {
+            "failed": null,
+            "passed": null,
+            "pending": null,
+            "status": "unregistered"
+          },
+          "category": "lid",
+          "received": 2
+        },
+        {
+          "acceptance": {
+            "failed": null,
+            "passed": null,
+            "pending": null,
+            "status": "unregistered"
+          },
+          "category": "pour",
+          "received": 9
+        },
+        {
+          "acceptance": {
+            "failed": null,
+            "passed": null,
+            "pending": null,
+            "status": "unregistered"
+          },
+          "category": "push_pull",
+          "received": 4
+        }
+      ],
+      "cumulative_unique": 2788,
+      "production_date": null,
+      "receipt_date": "2026-12-05",
+      "received": 18
     }
   ],
   "production": {
