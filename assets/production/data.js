@@ -536,6 +536,90 @@ window.PRODUCTION_DATA = {
       "gptUsdUnits": 33331111,
       "claudeCnyFen": 0,
       "accountCount": 10
+    },
+    {
+      "date": "2026-12-03",
+      "codeAdded": 280,
+      "highStandardAdded": 64,
+      "note": "按交付资产修改时间汇总北京时间当日 12:00 至次日 12:00 的产量。代码资产含补交的 175 个历史资产。GPT 费用使用固定日报值。",
+      "thumbnails": [
+        {
+          "category": "code",
+          "id": "2026-12-03-daily-code-001-050",
+          "kind": "overview",
+          "name": "代码资产 · 001–050",
+          "src": "assets/production/2026-12-03/daily-code-001-050-f9deac3770.jpg",
+          "width": 2500,
+          "height": 3400
+        },
+        {
+          "category": "code",
+          "id": "2026-12-03-daily-code-051-100",
+          "kind": "overview",
+          "name": "代码资产 · 051–100",
+          "src": "assets/production/2026-12-03/daily-code-051-100-b322ccb4a5.jpg",
+          "width": 2500,
+          "height": 3400
+        },
+        {
+          "category": "code",
+          "id": "2026-12-03-daily-code-101-150",
+          "kind": "overview",
+          "name": "代码资产 · 101–150",
+          "src": "assets/production/2026-12-03/daily-code-101-150-f816c71b60.jpg",
+          "width": 2500,
+          "height": 3400
+        },
+        {
+          "category": "code",
+          "id": "2026-12-03-daily-code-151-200",
+          "kind": "overview",
+          "name": "代码资产 · 151–200",
+          "src": "assets/production/2026-12-03/daily-code-151-200-d75c34e890.jpg",
+          "width": 2500,
+          "height": 3400
+        },
+        {
+          "category": "code",
+          "id": "2026-12-03-daily-code-201-250",
+          "kind": "overview",
+          "name": "代码资产 · 201–250",
+          "src": "assets/production/2026-12-03/daily-code-201-250-b66701c776.jpg",
+          "width": 2500,
+          "height": 3400
+        },
+        {
+          "category": "code",
+          "id": "2026-12-03-daily-code-251-280",
+          "kind": "overview",
+          "name": "代码资产 · 251–280",
+          "src": "assets/production/2026-12-03/daily-code-251-280-1ce25df455.jpg",
+          "width": 2500,
+          "height": 2040
+        },
+        {
+          "category": "high",
+          "id": "2026-12-03-daily-high-001-050",
+          "kind": "overview",
+          "name": "高标准资产 · 001–050",
+          "src": "assets/production/2026-12-03/daily-high-001-050-a492ec525c.jpg",
+          "width": 2500,
+          "height": 3400
+        },
+        {
+          "category": "high",
+          "id": "2026-12-03-daily-high-051-064",
+          "kind": "overview",
+          "name": "高标准资产 · 051–064",
+          "src": "assets/production/2026-12-03/daily-high-051-064-22f5c52515.jpg",
+          "width": 2500,
+          "height": 1020
+        }
+      ],
+      "sheets": [],
+      "gptUsdUnits": 33331111,
+      "claudeCnyFen": 0,
+      "accountCount": 10
     }
   ]
 };
