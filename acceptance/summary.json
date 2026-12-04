@@ -266,7 +266,7 @@
             "status": "unregistered"
           },
           "category": "button",
-          "received": 18
+          "received": 23
         },
         {
           "acceptance": {
@@ -276,7 +276,7 @@
             "status": "unregistered"
           },
           "category": "lid",
-          "received": 29
+          "received": 36
         },
         {
           "acceptance": {
@@ -286,7 +286,7 @@
             "status": "unregistered"
           },
           "category": "push_pull",
-          "received": 31
+          "received": 39
         },
         {
           "acceptance": {
@@ -296,7 +296,7 @@
             "status": "unregistered"
           },
           "category": "shake",
-          "received": 28
+          "received": 35
         },
         {
           "acceptance": {
@@ -306,7 +306,7 @@
             "status": "unregistered"
           },
           "category": "stir",
-          "received": 32
+          "received": 37
         },
         {
           "acceptance": {
@@ -327,12 +327,22 @@
           },
           "category": "controls_unspecified",
           "received": 3
+        },
+        {
+          "acceptance": {
+            "failed": null,
+            "passed": null,
+            "pending": null,
+            "status": "unregistered"
+          },
+          "category": "pour",
+          "received": 4
         }
       ],
-      "cumulative_unique": 2734,
+      "cumulative_unique": 2770,
       "production_date": null,
       "receipt_date": "2026-12-04",
-      "received": 150
+      "received": 186
     }
   ],
   "production": {
