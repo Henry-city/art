@@ -33,7 +33,7 @@ function videoInfo(value, base) {
   return result;
 }
 export function validateIndex(data, base) {
-  if (!record(data) || data.schemaVersion !== 1 || !text(data.generatedAt, 40) || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(data.generatedAt) || Number.isNaN(Date.parse(data.generatedAt)) || !Array.isArray(data.packages) || data.packages.length > 1000) fail('目录格式不符合约定。');
+  if (!record(data) || data.schemaVersion !== 1 || !text(data.generatedAt, 40) || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(data.generatedAt) || Number.isNaN(Date.parse(data.generatedAt)) || !Array.isArray(data.packages) || data.packages.length > 10000) fail('目录格式不符合约定。');
   const ids = new Set();
   const catalogs = new Set();
   const packages = data.packages.map((item) => {
@@ -67,7 +67,7 @@ export function validateIndex(data, base) {
         const fixedPath = new RegExp(`^\\./appearances/${item.key}\\.webp\\?v=[0-9a-f]{20}$`);
         if (!fixedPath.test(item.appearance) && !evidence.some((entry) => entry.appearance === picture)) fail('外观图路径与资产不匹配。');
       }
-      return { title: item.title, category: item.category, acceptedAt: item.acceptedAt, appearance: picture, packages: evidence };
+      return { key: item.key, title: item.title, category: item.category, acceptedAt: item.acceptedAt, appearance: picture, packages: evidence };
     });
   }
   return { generatedAt: data.generatedAt, uniqueAssetCount: data.uniqueAssetCount, acceptedAssetCount: data.acceptedAssetCount, packages, assets };
@@ -205,6 +205,25 @@ function renderAssets(content, assets, packageTitle) {
   search.addEventListener('input', refresh); category.addEventListener('change', refresh);
   content.append(filters, count, list, more); refresh();
 }
+function localEvidence(asset) {
+  const details = el('section', 'asset-evidence');
+  const url = `http://127.0.0.1:8801/art/acceptance/verified/evidence/${asset.key}.html`;
+  const links = el('div', 'asset-links');
+  const play = action('加载本机验收视频和模型', () => {
+    const frame = el('iframe', 'local-evidence-frame');
+    frame.title = `${asset.title}的本机验收证据`;
+    frame.src = url;
+    frame.referrerPolicy = 'no-referrer';
+    frame.setAttribute('allow', 'loopback-network; fullscreen');
+    frame.setAttribute('sandbox', 'allow-same-origin allow-downloads');
+    details.append(frame);
+    play.hidden = true;
+    frame.focus();
+  });
+  links.append(play, anchor({ url, label: '在新标签页打开本机证据' }));
+  details.append(el('p', 'asset-meta', '在运行验收服务的这台电脑上查看。'), links);
+  return details;
+}
 function assetTile(item) {
   const tile = action('', openAsset);
   tile.className = 'package-tile';
@@ -235,7 +254,7 @@ function assetTile(item) {
     if (item.appearance) content.append(appearanceImage(item.appearance, `${item.title}的外观`, 'detail-appearance'));
     content.append(el('p', 'asset-meta', metadata));
     if (!item.packages.length) {
-      content.append(el('p', 'asset-meta', '双视角视频和模型已保存于团队验收目录。'));
+      if (item.key) content.append(localEvidence(item));
       return;
     }
 

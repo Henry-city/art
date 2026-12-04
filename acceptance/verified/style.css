@@ -133,6 +133,9 @@ dialog::backdrop { background: #050910bf; }
 .asset-meta { margin-top: .35rem; color: var(--muted); font-size: .875rem; }
 .asset-links { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
 .asset-links a { display: inline-flex; align-items: center; font-size: .875rem; }
+.local-evidence-frame { display: block; width: 100%; height: 23rem; margin-top: .75rem; border: 1px solid var(--line); border-radius: .45rem; }
+.local-evidence-page { max-width: 48rem; padding: .65rem 0 1rem; }
+.local-evidence-page h1 { font-size: 1.05rem; overflow-wrap: anywhere; }
 .policy-details { margin-top: .65rem; }
 .policy-details > summary { color: var(--accent); cursor: pointer; }
 .policy-code { max-height: 17rem; overflow: auto; padding: .75rem; border: 1px solid var(--line); border-radius: .4rem; background: #070e19; color: #d3e2fa; font: .875rem/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -152,4 +155,5 @@ dialog::backdrop { background: #050910bf; }
   .package-title { font-size: .85rem; }
   .asset-overview.has-appearance, .media-grid { grid-template-columns: minmax(0, 1fr); }
   .asset-appearance { max-width: 18rem; }
+  .local-evidence-frame { height: 29rem; }
 }

@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="查看已验收资产的外观、双视角视频、policy 和检查标准。">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; media-src 'self'; frame-src http://127.0.0.1:8801/art/acceptance/verified/evidence/; base-uri 'none'; form-action 'none'; object-src 'none'">
   <title>已验收资产 · 资产接收与验收</title>
-  <link rel="stylesheet" href="./style.css?v=20261204-evidence-media">
-  <script type="module" src="./app.js?v=20261204-evidence-media"></script>
+  <link rel="stylesheet" href="./style.css?v=20261204-local-evidence">
+  <script type="module" src="./app.js?v=20261204-local-evidence"></script>
 </head>
 <body>
 <a class="skip-link" href="#main">跳到主要内容</a>
@@ -24,13 +24,13 @@
     <div><dt>公开证据包</dt><dd id="package-count">—</dd></div>
   </dl>
   <section class="panel directory" aria-labelledby="directory-title">
-    <div class="panel-head"><h2 id="directory-title">资产外观</h2><p>点击卡片查看大图及该资产已公开的验收证据。</p></div>
+    <div class="panel-head"><h2 id="directory-title">资产外观</h2><p>点开卡片查看外观和验收证据。</p></div>
     <div id="catalog-status" class="empty-state" role="status" aria-live="polite">正在读取目录…</div>
     <div id="directory-tools" class="directory-tools" hidden>
       <label for="package-search" class="sr-only">搜索资产名称</label>
       <input id="package-search" type="search" placeholder="搜索资产名称" maxlength="160">
       <select id="category-filter" aria-label="筛选资产类别" hidden><option value="">全部类别</option></select>
-      <label class="evidence-filter"><input id="with-evidence" type="checkbox"> 有验收视频和模型</label>
+      <label class="evidence-filter"><input id="with-evidence" type="checkbox"> 有公开视频和模型</label>
       <p class="filter-count" id="package-results" role="status"></p>
     </div>
     <div id="packages" class="package-grid"></div>
