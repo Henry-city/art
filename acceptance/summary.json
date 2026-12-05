@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-12-04",
+  "as_of": "2026-12-05",
   "categories": [
     {
       "key": "push_pull",
@@ -242,10 +242,10 @@
         },
         {
           "acceptance": {
-            "status": "partial",
-            "passed": 39,
             "failed": null,
-            "pending": null
+            "passed": 39,
+            "pending": null,
+            "status": "partial"
           },
           "category": "lid",
           "received": 61
@@ -266,7 +266,7 @@
             "status": "unregistered"
           },
           "category": "button",
-          "received": 10
+          "received": 23
         },
         {
           "acceptance": {
@@ -276,7 +276,7 @@
             "status": "unregistered"
           },
           "category": "lid",
-          "received": 18
+          "received": 36
         },
         {
           "acceptance": {
@@ -286,7 +286,7 @@
             "status": "unregistered"
           },
           "category": "push_pull",
-          "received": 21
+          "received": 39
         },
         {
           "acceptance": {
@@ -296,7 +296,7 @@
             "status": "unregistered"
           },
           "category": "shake",
-          "received": 28
+          "received": 35
         },
         {
           "acceptance": {
@@ -306,7 +306,7 @@
             "status": "unregistered"
           },
           "category": "stir",
-          "received": 20
+          "received": 37
         },
         {
           "acceptance": {
@@ -317,20 +317,138 @@
           },
           "category": "knob",
           "received": 9
+        },
+        {
+          "acceptance": {
+            "failed": null,
+            "passed": null,
+            "pending": null,
+            "status": "unregistered"
+          },
+          "category": "controls_unspecified",
+          "received": 3
+        },
+        {
+          "acceptance": {
+            "failed": null,
+            "passed": null,
+            "pending": null,
+            "status": "unregistered"
+          },
+          "category": "pour",
+          "received": 4
         }
       ],
-      "cumulative_unique": 2690,
+      "cumulative_unique": 2770,
       "production_date": null,
       "receipt_date": "2026-12-04",
-      "received": 106
+      "received": 186
+    },
+    {
+      "categories": [
+        {
+          "acceptance": {
+            "failed": null,
+            "passed": null,
+            "pending": null,
+            "status": "unregistered"
+          },
+          "category": "button_knob",
+          "received": 1
+        },
+        {
+          "acceptance": {
+            "failed": null,
+            "passed": null,
+            "pending": null,
+            "status": "unregistered"
+          },
+          "category": "controls_unspecified",
+          "received": 2
+        },
+        {
+          "acceptance": {
+            "failed": null,
+            "passed": null,
+            "pending": null,
+            "status": "unregistered"
+          },
+          "category": "knob",
+          "received": 1
+        },
+        {
+          "acceptance": {
+            "failed": null,
+            "passed": null,
+            "pending": null,
+            "status": "unregistered"
+          },
+          "category": "lid",
+          "received": 6
+        },
+        {
+          "acceptance": {
+            "failed": null,
+            "passed": null,
+            "pending": null,
+            "status": "unregistered"
+          },
+          "category": "pour",
+          "received": 38
+        },
+        {
+          "acceptance": {
+            "failed": null,
+            "passed": null,
+            "pending": null,
+            "status": "unregistered"
+          },
+          "category": "push_pull",
+          "received": 10
+        },
+        {
+          "acceptance": {
+            "failed": null,
+            "passed": null,
+            "pending": null,
+            "status": "unregistered"
+          },
+          "category": "button",
+          "received": 4
+        },
+        {
+          "acceptance": {
+            "failed": null,
+            "passed": null,
+            "pending": null,
+            "status": "unregistered"
+          },
+          "category": "shake",
+          "received": 6
+        },
+        {
+          "acceptance": {
+            "failed": null,
+            "passed": null,
+            "pending": null,
+            "status": "unregistered"
+          },
+          "category": "stir",
+          "received": 6
+        }
+      ],
+      "cumulative_unique": 2844,
+      "production_date": null,
+      "receipt_date": "2026-12-05",
+      "received": 74
     }
   ],
   "production": {
-    "as_of": "2026-12-02",
-    "code": 2849,
-    "code_added": 328,
-    "high_standard": 471,
-    "high_standard_added": 163
+    "as_of": "2026-12-03",
+    "code": 3129,
+    "code_added": 280,
+    "high_standard": 535,
+    "high_standard_added": 64
   },
   "schema_version": 2,
   "task_acceptance": {

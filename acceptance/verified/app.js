@@ -221,7 +221,8 @@ function localEvidence(asset) {
     frame.focus();
   });
   links.append(play, anchor({ url, label: '在新标签页打开本机证据' }));
-  details.append(el('p', 'asset-meta', '在运行验收服务的这台电脑上查看。'), links);
+  links.append(anchor({ url: new URL('?media=public', rootURL).href, label: '查看已公开的视频和模型' }));
+  details.append(el('p', 'asset-meta', '这件资产的本机证据入口仅在维护机上可用。'), links);
   return details;
 }
 function assetTile(item) {
@@ -309,7 +310,9 @@ function renderDirectory(items, unit) {
   const list = $('packages');
   const count = $('package-results');
   let shown = 0;
-  let matched = items;
+  const params = new URLSearchParams(globalThis.location ? globalThis.location.search : '');
+  withEvidence.checked = params.get('media') === 'public';
+  let matched = withEvidence.checked ? items.filter((item) => item.packages.length) : items;
 
   function appendPage(focus = false) {
     const tiles = matched.slice(shown, shown + PAGE_SIZE).map(assetTile);
