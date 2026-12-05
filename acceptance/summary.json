@@ -354,16 +354,6 @@
             "status": "unregistered"
           },
           "category": "button_knob",
-          "received": 1
-        },
-        {
-          "acceptance": {
-            "failed": null,
-            "passed": null,
-            "pending": null,
-            "status": "unregistered"
-          },
-          "category": "controls_unspecified",
           "received": 2
         },
         {
@@ -373,8 +363,18 @@
             "pending": null,
             "status": "unregistered"
           },
+          "category": "controls_unspecified",
+          "received": 3
+        },
+        {
+          "acceptance": {
+            "failed": null,
+            "passed": null,
+            "pending": null,
+            "status": "unregistered"
+          },
           "category": "knob",
-          "received": 1
+          "received": 3
         },
         {
           "acceptance": {
@@ -394,7 +394,7 @@
             "status": "unregistered"
           },
           "category": "pour",
-          "received": 38
+          "received": 40
         },
         {
           "acceptance": {
@@ -414,7 +414,7 @@
             "status": "unregistered"
           },
           "category": "button",
-          "received": 4
+          "received": 21
         },
         {
           "acceptance": {
@@ -437,18 +437,18 @@
           "received": 6
         }
       ],
-      "cumulative_unique": 2844,
+      "cumulative_unique": 2867,
       "production_date": null,
       "receipt_date": "2026-12-05",
-      "received": 74
+      "received": 97
     }
   ],
   "production": {
-    "as_of": "2026-12-03",
-    "code": 3129,
-    "code_added": 280,
-    "high_standard": 535,
-    "high_standard_added": 64
+    "as_of": "2026-12-04",
+    "code": 3303,
+    "code_added": 174,
+    "high_standard": 596,
+    "high_standard_added": 61
   },
   "schema_version": 2,
   "task_acceptance": {
