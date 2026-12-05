@@ -620,6 +620,72 @@ window.PRODUCTION_DATA = {
       "gptUsdUnits": 33331111,
       "claudeCnyFen": 0,
       "accountCount": 10
+    },
+    {
+      "date": "2026-12-04",
+      "codeAdded": 174,
+      "highStandardAdded": 61,
+      "note": "按交付资产修改时间汇总北京时间当日 12:00 至次日 12:00 的产量。GPT 费用使用固定日报值。",
+      "thumbnails": [
+        {
+          "category": "code",
+          "id": "2026-12-04-daily-code-001-050",
+          "kind": "overview",
+          "name": "代码资产 · 001–050",
+          "src": "assets/production/2026-12-04/daily-code-001-050-6b3dc0d589.jpg",
+          "width": 2500,
+          "height": 3400
+        },
+        {
+          "category": "code",
+          "id": "2026-12-04-daily-code-051-100",
+          "kind": "overview",
+          "name": "代码资产 · 051–100",
+          "src": "assets/production/2026-12-04/daily-code-051-100-188481b495.jpg",
+          "width": 2500,
+          "height": 3400
+        },
+        {
+          "category": "code",
+          "id": "2026-12-04-daily-code-101-150",
+          "kind": "overview",
+          "name": "代码资产 · 101–150",
+          "src": "assets/production/2026-12-04/daily-code-101-150-37a4612da6.jpg",
+          "width": 2500,
+          "height": 3400
+        },
+        {
+          "category": "code",
+          "id": "2026-12-04-daily-code-151-174",
+          "kind": "overview",
+          "name": "代码资产 · 151–174",
+          "src": "assets/production/2026-12-04/daily-code-151-174-8a63d57460.jpg",
+          "width": 2500,
+          "height": 1700
+        },
+        {
+          "category": "high",
+          "id": "2026-12-04-daily-high-001-050",
+          "kind": "overview",
+          "name": "高标准资产 · 001–050",
+          "src": "assets/production/2026-12-04/daily-high-001-050-b4ba72424d.jpg",
+          "width": 2500,
+          "height": 3400
+        },
+        {
+          "category": "high",
+          "id": "2026-12-04-daily-high-051-061",
+          "kind": "overview",
+          "name": "高标准资产 · 051–061",
+          "src": "assets/production/2026-12-04/daily-high-051-061-15946e5179.jpg",
+          "width": 2500,
+          "height": 1020
+        }
+      ],
+      "sheets": [],
+      "gptUsdUnits": 33331111,
+      "claudeCnyFen": 0,
+      "accountCount": 10
     }
   ]
 };
