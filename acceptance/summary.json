@@ -394,7 +394,7 @@
             "status": "unregistered"
           },
           "category": "pour",
-          "received": 9
+          "received": 38
         },
         {
           "acceptance": {
@@ -414,7 +414,7 @@
             "status": "unregistered"
           },
           "category": "button",
-          "received": 1
+          "received": 4
         },
         {
           "acceptance": {
@@ -437,10 +437,10 @@
           "received": 6
         }
       ],
-      "cumulative_unique": 2812,
+      "cumulative_unique": 2844,
       "production_date": null,
       "receipt_date": "2026-12-05",
-      "received": 42
+      "received": 74
     }
   ],
   "production": {
