@@ -4,6 +4,7 @@ import {createRequire} from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {setTimeout as delay} from 'node:timers/promises';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const work = path.join(root, '.production-job');
@@ -53,30 +54,52 @@ function sshExec(connection, command) {
 }
 
 async function fromDelivery(source, date, handle) {
+  const retryDelays = [5000, 15000, 30000];
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await scanDelivery(source, date, handle);
+    } catch (error) {
+      const transient = error.level === 'client-socket' ||
+        /connection lost before handshake|timed out while waiting for handshake|keepalive timeout|connection closed during delivery|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH/i.test(error.message);
+      const context = source.category + ' delivery ' + source.host + ' on ' + date;
+      if (!transient || attempt === retryDelays.length) throw new Error(context + ': ' + error.message, {cause: error});
+      const wait = retryDelays[attempt];
+      console.log(context + ': ' + error.message + '. Retrying in ' + wait / 1000 + ' seconds.');
+      await delay(wait);
+    }
+  }
+}
+
+async function scanDelivery(source, date, handle) {
   const keys = fs.readFileSync(path.join(work, source.host + '.known-hosts'), 'utf8')
     .trim().split(/\r?\n/).map(line => {
       const key = Buffer.from(line.trim().split(/\s+/)[2], 'base64');
       return createHash('sha256').update(key).digest('hex');
     });
   const connection = new Client();
+  const disconnected = new Promise((_, reject) => {
+    connection.on('error', reject);
+    connection.once('end', () => reject(new Error('SSH connection closed during delivery')));
+  });
   try {
-    await new Promise((resolve, reject) => {
-      connection.on('error', reject).once('ready', resolve).connect({
+    const scan = async () => {
+      await new Promise(resolve => connection.once('ready', resolve).connect({
         host: source.host, username: source.user, password: passwords[source.category],
         hostHash: 'sha256', hostVerifier: hash => keys.includes(hash),
         readyTimeout: 20000, keepaliveInterval: 15000, keepaliveCountMax: 3
-      });
-    });
-    const start = Date.parse(date + 'T12:00:00+08:00') / 1000;
-    const end = start + day;
-    const remote = ['python3', '-c', scanner, source.category, source.root, start, end].map(quote).join(' ');
-    let result = JSON.parse(await sshExec(connection, remote));
-    console.log(JSON.stringify({date, category: source.category, directories: result.directories, count: result.assets.length}));
-    if (source.category === 'code' && date === config.topup?.date && !previewOnly && !scanOnly && !rebuild) {
-      const added = await topUp(connection, date, result);
-      if (added) result = JSON.parse(await sshExec(connection, remote));
-    }
-    return await handle(result.assets, connection);
+      }));
+      const start = Date.parse(date + 'T12:00:00+08:00') / 1000;
+      const end = start + day;
+      const remote = ['python3', '-c', scanner, source.category, source.root, start, end].map(quote).join(' ');
+      let result = JSON.parse(await sshExec(connection, remote));
+      console.log(JSON.stringify({date, category: source.category, directories: result.directories, count: result.assets.length}));
+      if (source.category === 'code' && date === config.topup?.date && !previewOnly && !scanOnly && !rebuild) {
+        const added = await topUp(connection, date, result);
+        if (added) result = JSON.parse(await sshExec(connection, remote));
+      }
+      return await handle(result.assets, connection);
+    };
+    return await Promise.race([scan(), disconnected]);
   } finally {
     connection.end();
   }
@@ -147,7 +170,7 @@ async function download(sftp, remote, local) {
 }
 
 async function collect(date, staging) {
-  const downloads = await Promise.all(config.sources.map(source => fromDelivery(source, date, async (assets, connection) => {
+  const downloads = await Promise.allSettled(config.sources.map(source => fromDelivery(source, date, async (assets, connection) => {
     if (scanOnly) {
       console.log(JSON.stringify({category: source.category, assets}));
       return [];
@@ -155,8 +178,9 @@ async function collect(date, staging) {
     const selected = previewOnly ? assets.slice(0, 2) : assets;
     if (!selected.length) return [];
     const sftp = await sftpSession(connection);
+    const sourceFolder = fs.mkdtempSync(path.join(staging, source.category + '-'));
     async function downloadAsset(asset, index) {
-      const folder = path.join(staging, source.category, String(index + 1));
+      const folder = path.join(sourceFolder, String(index + 1));
       fs.mkdirSync(folder, {recursive: true});
       asset.category = source.category;
       asset.number = index + 1;
@@ -186,7 +210,9 @@ async function collect(date, staging) {
     }
     return selected;
   })));
-  return downloads.flat();
+  const failed = downloads.find(download => download.status === 'rejected');
+  if (failed) throw failed.reason;
+  return downloads.flatMap(download => download.value);
 }
 
 function renderPreviews(jobFile) {
