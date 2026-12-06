@@ -212,10 +212,10 @@
         },
         {
           "acceptance": {
-            "status": "partial",
-            "passed": 157,
             "failed": null,
-            "pending": null
+            "passed": 157,
+            "pending": null,
+            "status": "partial"
           },
           "category": "shake",
           "received": 261
@@ -242,10 +242,10 @@
         },
         {
           "acceptance": {
-            "status": "partial",
-            "passed": 42,
             "failed": null,
-            "pending": null
+            "passed": 42,
+            "pending": null,
+            "status": "partial"
           },
           "category": "lid",
           "received": 61
@@ -260,20 +260,20 @@
       "categories": [
         {
           "acceptance": {
-            "status": "partial",
-            "passed": 15,
             "failed": null,
-            "pending": null
+            "passed": 15,
+            "pending": null,
+            "status": "partial"
           },
           "category": "button",
           "received": 23
         },
         {
           "acceptance": {
-            "status": "partial",
-            "passed": 9,
             "failed": null,
-            "pending": null
+            "passed": 9,
+            "pending": null,
+            "status": "partial"
           },
           "category": "lid",
           "received": 36
@@ -290,20 +290,20 @@
         },
         {
           "acceptance": {
-            "status": "partial",
-            "passed": 32,
             "failed": null,
-            "pending": null
+            "passed": 32,
+            "pending": null,
+            "status": "partial"
           },
           "category": "shake",
           "received": 35
         },
         {
           "acceptance": {
+            "status": "partial",
+            "passed": 4,
             "failed": null,
-            "passed": 1,
-            "pending": null,
-            "status": "partial"
+            "pending": null
           },
           "category": "stir",
           "received": 37
@@ -320,10 +320,10 @@
         },
         {
           "acceptance": {
-            "status": "partial",
-            "passed": 3,
             "failed": null,
-            "pending": null
+            "passed": 3,
+            "pending": null,
+            "status": "partial"
           },
           "category": "controls_unspecified",
           "received": 3
@@ -331,7 +331,7 @@
         {
           "acceptance": {
             "status": "partial",
-            "passed": 1,
+            "passed": 4,
             "failed": null,
             "pending": null
           },
@@ -359,7 +359,7 @@
         {
           "acceptance": {
             "status": "partial",
-            "passed": 2,
+            "passed": 4,
             "failed": null,
             "pending": null
           },
@@ -368,20 +368,20 @@
         },
         {
           "acceptance": {
-            "status": "partial",
-            "passed": 3,
             "failed": null,
-            "pending": null
+            "passed": 3,
+            "pending": null,
+            "status": "partial"
           },
           "category": "knob",
           "received": 3
         },
         {
           "acceptance": {
-            "status": "partial",
-            "passed": 6,
             "failed": null,
-            "pending": null
+            "passed": 6,
+            "pending": null,
+            "status": "partial"
           },
           "category": "lid",
           "received": 8
@@ -389,7 +389,7 @@
         {
           "acceptance": {
             "status": "partial",
-            "passed": 33,
+            "passed": 40,
             "failed": null,
             "pending": null
           },
@@ -408,20 +408,20 @@
         },
         {
           "acceptance": {
-            "status": "partial",
-            "passed": 9,
             "failed": null,
-            "pending": null
+            "passed": 9,
+            "pending": null,
+            "status": "partial"
           },
           "category": "button",
           "received": 22
         },
         {
           "acceptance": {
-            "status": "partial",
-            "passed": 7,
             "failed": null,
-            "pending": null
+            "passed": 7,
+            "pending": null,
+            "status": "partial"
           },
           "category": "shake",
           "received": 9
@@ -544,13 +544,13 @@
       },
       {
         "task": "pour",
-        "passed_unique_assets": 193,
-        "registered_success_receipts": 193
+        "passed_unique_assets": 203,
+        "registered_success_receipts": 203
       },
       {
         "task": "stir",
-        "passed_unique_assets": 141,
-        "registered_success_receipts": 141
+        "passed_unique_assets": 144,
+        "registered_success_receipts": 144
       },
       {
         "task": "insertion",
@@ -564,12 +564,12 @@
       },
       {
         "task": "slide_control",
-        "passed_unique_assets": 5,
-        "registered_success_receipts": 5
+        "passed_unique_assets": 7,
+        "registered_success_receipts": 7
       }
     ],
-    "unique_passed_assets": 1352,
-    "registered_success_receipts": 1373,
+    "unique_passed_assets": 1367,
+    "registered_success_receipts": 1388,
     "unclassified_success_receipts": 91
   },
   "unit": "unique_whole_asset_or_scene"
