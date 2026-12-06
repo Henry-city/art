@@ -502,11 +502,11 @@
     }
   ],
   "production": {
-    "as_of": "2026-12-04",
-    "code": 3303,
-    "code_added": 174,
-    "high_standard": 596,
-    "high_standard_added": 61
+    "as_of": "2026-12-05",
+    "code": 3448,
+    "code_added": 145,
+    "high_standard": 619,
+    "high_standard_added": 23
   },
   "schema_version": 2,
   "task_acceptance": {
