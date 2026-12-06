@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-12-06",
+  "as_of": "2026-12-07",
   "categories": [
     {
       "key": "push_pull",
@@ -300,10 +300,10 @@
         },
         {
           "acceptance": {
+            "status": "partial",
+            "passed": 1,
             "failed": null,
-            "passed": null,
-            "pending": null,
-            "status": "unregistered"
+            "pending": null
           },
           "category": "stir",
           "received": 37
@@ -456,10 +456,10 @@
         },
         {
           "acceptance": {
+            "status": "partial",
+            "passed": 2,
             "failed": null,
-            "passed": null,
-            "pending": null,
-            "status": "unregistered"
+            "pending": null
           },
           "category": "lid",
           "received": 2
@@ -476,20 +476,20 @@
         },
         {
           "acceptance": {
+            "status": "partial",
+            "passed": 2,
             "failed": null,
-            "passed": null,
-            "pending": null,
-            "status": "unregistered"
+            "pending": null
           },
           "category": "shake",
           "received": 2
         },
         {
           "acceptance": {
+            "status": "partial",
+            "passed": 1,
             "failed": null,
-            "passed": null,
-            "pending": null,
-            "status": "unregistered"
+            "pending": null
           },
           "category": "stir",
           "received": 4
@@ -534,13 +534,13 @@
       },
       {
         "task": "open_close",
-        "passed_unique_assets": 172,
-        "registered_success_receipts": 172
+        "passed_unique_assets": 174,
+        "registered_success_receipts": 174
       },
       {
         "task": "shake",
-        "passed_unique_assets": 201,
-        "registered_success_receipts": 201
+        "passed_unique_assets": 203,
+        "registered_success_receipts": 203
       },
       {
         "task": "pour",
@@ -549,8 +549,8 @@
       },
       {
         "task": "stir",
-        "passed_unique_assets": 139,
-        "registered_success_receipts": 139
+        "passed_unique_assets": 141,
+        "registered_success_receipts": 141
       },
       {
         "task": "insertion",
@@ -568,8 +568,8 @@
         "registered_success_receipts": 5
       }
     ],
-    "unique_passed_assets": 1211,
-    "registered_success_receipts": 1232,
+    "unique_passed_assets": 1217,
+    "registered_success_receipts": 1238,
     "unclassified_success_receipts": 91
   },
   "unit": "unique_whole_asset_or_scene"
