@@ -686,6 +686,54 @@ window.PRODUCTION_DATA = {
       "gptUsdUnits": 33331111,
       "claudeCnyFen": 0,
       "accountCount": 10
+    },
+    {
+      "date": "2026-12-05",
+      "codeAdded": 145,
+      "highStandardAdded": 23,
+      "note": "按交付资产修改时间汇总北京时间当日 12:00 至次日 12:00 的产量。GPT 费用使用固定日报值。",
+      "thumbnails": [
+        {
+          "category": "code",
+          "id": "2026-12-05-daily-code-001-050",
+          "kind": "overview",
+          "name": "代码资产 · 001–050",
+          "src": "assets/production/2026-12-05/daily-code-001-050-1aab6f0a74.jpg",
+          "width": 2500,
+          "height": 3400
+        },
+        {
+          "category": "code",
+          "id": "2026-12-05-daily-code-051-100",
+          "kind": "overview",
+          "name": "代码资产 · 051–100",
+          "src": "assets/production/2026-12-05/daily-code-051-100-0de388ecf6.jpg",
+          "width": 2500,
+          "height": 3400
+        },
+        {
+          "category": "code",
+          "id": "2026-12-05-daily-code-101-145",
+          "kind": "overview",
+          "name": "代码资产 · 101–145",
+          "src": "assets/production/2026-12-05/daily-code-101-145-a21abd25ca.jpg",
+          "width": 2500,
+          "height": 3060
+        },
+        {
+          "category": "high",
+          "id": "2026-12-05-daily-high-001-023",
+          "kind": "overview",
+          "name": "高标准资产 · 001–023",
+          "src": "assets/production/2026-12-05/daily-high-001-023-5c5d194579.jpg",
+          "width": 2500,
+          "height": 1700
+        }
+      ],
+      "sheets": [],
+      "gptUsdUnits": 33331111,
+      "claudeCnyFen": 0,
+      "accountCount": 10
     }
   ]
 };
