@@ -428,10 +428,10 @@
         },
         {
           "acceptance": {
-            "status": "partial",
-            "passed": 3,
             "failed": null,
-            "pending": null
+            "passed": 3,
+            "pending": null,
+            "status": "partial"
           },
           "category": "stir",
           "received": 7
