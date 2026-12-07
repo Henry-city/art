@@ -280,10 +280,10 @@
         },
         {
           "acceptance": {
+            "status": "partial",
+            "passed": 3,
             "failed": null,
-            "passed": null,
-            "pending": null,
-            "status": "unregistered"
+            "pending": null
           },
           "category": "push_pull",
           "received": 39
@@ -499,6 +499,44 @@
       "production_date": null,
       "receipt_date": "2026-12-06",
       "received": 14
+    },
+    {
+      "categories": [
+        {
+          "acceptance": {
+            "failed": null,
+            "passed": null,
+            "pending": null,
+            "status": "unregistered"
+          },
+          "category": "button",
+          "received": 1
+        },
+        {
+          "acceptance": {
+            "failed": null,
+            "passed": null,
+            "pending": null,
+            "status": "unregistered"
+          },
+          "category": "knob",
+          "received": 1
+        },
+        {
+          "acceptance": {
+            "failed": null,
+            "passed": null,
+            "pending": null,
+            "status": "unregistered"
+          },
+          "category": "stir",
+          "received": 1
+        }
+      ],
+      "cumulative_unique": 2894,
+      "production_date": null,
+      "receipt_date": "2026-12-07",
+      "received": 3
     }
   ],
   "production": {
@@ -514,8 +552,8 @@
     "tasks": [
       {
         "task": "push_pull",
-        "passed_unique_assets": 38,
-        "registered_success_receipts": 43
+        "passed_unique_assets": 41,
+        "registered_success_receipts": 46
       },
       {
         "task": "knob",
@@ -568,8 +606,8 @@
         "registered_success_receipts": 7
       }
     ],
-    "unique_passed_assets": 1375,
-    "registered_success_receipts": 1396,
+    "unique_passed_assets": 1378,
+    "registered_success_receipts": 1399,
     "unclassified_success_receipts": 91
   },
   "unit": "unique_whole_asset_or_scene"
