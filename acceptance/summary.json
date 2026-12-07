@@ -176,10 +176,10 @@
         },
         {
           "acceptance": {
+            "status": "partial",
+            "passed": 102,
             "failed": null,
-            "passed": 101,
-            "pending": null,
-            "status": "partial"
+            "pending": null
           },
           "category": "insertion",
           "received": 200
@@ -422,10 +422,10 @@
         },
         {
           "acceptance": {
+            "status": "partial",
+            "passed": 8,
             "failed": null,
-            "passed": 7,
-            "pending": null,
-            "status": "partial"
+            "pending": null
           },
           "category": "shake",
           "received": 9
@@ -539,7 +539,7 @@
         {
           "acceptance": {
             "status": "partial",
-            "passed": 32,
+            "passed": 33,
             "failed": null,
             "pending": null
           },
@@ -586,8 +586,8 @@
       },
       {
         "task": "button",
-        "passed_unique_assets": 201,
-        "registered_success_receipts": 201
+        "passed_unique_assets": 202,
+        "registered_success_receipts": 202
       },
       {
         "task": "lever",
@@ -601,8 +601,8 @@
       },
       {
         "task": "shake",
-        "passed_unique_assets": 245,
-        "registered_success_receipts": 245
+        "passed_unique_assets": 246,
+        "registered_success_receipts": 246
       },
       {
         "task": "pour",
@@ -616,8 +616,8 @@
       },
       {
         "task": "insertion",
-        "passed_unique_assets": 100,
-        "registered_success_receipts": 100
+        "passed_unique_assets": 101,
+        "registered_success_receipts": 101
       },
       {
         "task": "long_object_pick",
@@ -628,10 +628,20 @@
         "task": "slide_control",
         "passed_unique_assets": 8,
         "registered_success_receipts": 8
+      },
+      {
+        "task": "mechanism_motion",
+        "passed_unique_assets": 0,
+        "registered_success_receipts": 0
+      },
+      {
+        "task": "container_fit",
+        "passed_unique_assets": 0,
+        "registered_success_receipts": 0
       }
     ],
-    "unique_passed_assets": 1411,
-    "registered_success_receipts": 1436,
+    "unique_passed_assets": 1414,
+    "registered_success_receipts": 1439,
     "unclassified_success_receipts": 93
   },
   "unit": "unique_whole_asset_or_scene"
