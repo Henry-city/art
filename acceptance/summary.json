@@ -539,7 +539,7 @@
         {
           "acceptance": {
             "status": "partial",
-            "passed": 6,
+            "passed": 11,
             "failed": null,
             "pending": null
           },
@@ -571,8 +571,8 @@
       },
       {
         "task": "knob",
-        "passed_unique_assets": 109,
-        "registered_success_receipts": 109
+        "passed_unique_assets": 110,
+        "registered_success_receipts": 110
       },
       {
         "task": "button",
@@ -586,8 +586,8 @@
       },
       {
         "task": "open_close",
-        "passed_unique_assets": 197,
-        "registered_success_receipts": 197
+        "passed_unique_assets": 201,
+        "registered_success_receipts": 203
       },
       {
         "task": "shake",
@@ -620,8 +620,8 @@
         "registered_success_receipts": 8
       }
     ],
-    "unique_passed_assets": 1385,
-    "registered_success_receipts": 1406,
+    "unique_passed_assets": 1390,
+    "registered_success_receipts": 1413,
     "unclassified_success_receipts": 91
   },
   "unit": "unique_whole_asset_or_scene"
