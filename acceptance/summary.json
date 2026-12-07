@@ -48,6 +48,10 @@
     {
       "key": "controls_unspecified",
       "label": "控制件（类型未细分）"
+    },
+    {
+      "key": "high_quality",
+      "label": "高质量资产"
     }
   ],
   "counting_basis": "first_received_unique_assets",
@@ -524,27 +528,37 @@
         },
         {
           "acceptance": {
-            "status": "partial",
-            "passed": 1,
             "failed": null,
-            "pending": null
+            "passed": 1,
+            "pending": null,
+            "status": "partial"
           },
           "category": "stir",
           "received": 1
+        },
+        {
+          "acceptance": {
+            "failed": null,
+            "passed": null,
+            "pending": null,
+            "status": "unregistered"
+          },
+          "category": "high_quality",
+          "received": 57
         }
       ],
-      "cumulative_unique": 2894,
+      "cumulative_unique": 2951,
       "production_date": null,
       "receipt_date": "2026-12-07",
-      "received": 3
+      "received": 60
     }
   ],
   "production": {
-    "as_of": "2026-12-05",
+    "as_of": "2026-12-06",
     "code": 3448,
-    "code_added": 145,
-    "high_standard": 619,
-    "high_standard_added": 23
+    "code_added": 0,
+    "high_standard": 647,
+    "high_standard_added": 28
   },
   "schema_version": 2,
   "task_acceptance": {
