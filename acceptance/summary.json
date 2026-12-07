@@ -176,10 +176,10 @@
         },
         {
           "acceptance": {
-            "status": "partial",
-            "passed": 103,
             "failed": null,
-            "pending": null
+            "passed": 103,
+            "pending": null,
+            "status": "partial"
           },
           "category": "insertion",
           "received": 200
@@ -197,7 +197,7 @@
         {
           "acceptance": {
             "status": "partial",
-            "passed": 93,
+            "passed": 94,
             "failed": null,
             "pending": null
           },
@@ -539,7 +539,7 @@
         {
           "acceptance": {
             "status": "partial",
-            "passed": 42,
+            "passed": 103,
             "failed": null,
             "pending": null
           },
@@ -576,13 +576,13 @@
     "tasks": [
       {
         "task": "push_pull",
-        "passed_unique_assets": 42,
-        "registered_success_receipts": 47
+        "passed_unique_assets": 56,
+        "registered_success_receipts": 61
       },
       {
         "task": "knob",
-        "passed_unique_assets": 115,
-        "registered_success_receipts": 115
+        "passed_unique_assets": 126,
+        "registered_success_receipts": 131
       },
       {
         "task": "button",
@@ -591,13 +591,13 @@
       },
       {
         "task": "lever",
-        "passed_unique_assets": 12,
-        "registered_success_receipts": 12
+        "passed_unique_assets": 16,
+        "registered_success_receipts": 16
       },
       {
         "task": "open_close",
-        "passed_unique_assets": 219,
-        "registered_success_receipts": 223
+        "passed_unique_assets": 244,
+        "registered_success_receipts": 248
       },
       {
         "task": "shake",
@@ -621,18 +621,18 @@
       },
       {
         "task": "long_object_pick",
-        "passed_unique_assets": 44,
-        "registered_success_receipts": 44
+        "passed_unique_assets": 45,
+        "registered_success_receipts": 45
       },
       {
         "task": "slide_control",
-        "passed_unique_assets": 8,
-        "registered_success_receipts": 8
+        "passed_unique_assets": 9,
+        "registered_success_receipts": 9
       },
       {
         "task": "mechanism_motion",
-        "passed_unique_assets": 2,
-        "registered_success_receipts": 2
+        "passed_unique_assets": 10,
+        "registered_success_receipts": 10
       },
       {
         "task": "container_fit",
@@ -640,8 +640,8 @@
         "registered_success_receipts": 0
       }
     ],
-    "unique_passed_assets": 1425,
-    "registered_success_receipts": 1450,
+    "unique_passed_assets": 1487,
+    "registered_success_receipts": 1519,
     "unclassified_success_receipts": 93
   },
   "unit": "unique_whole_asset_or_scene"
