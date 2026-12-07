@@ -566,10 +566,10 @@
       "categories": [
         {
           "acceptance": {
-            "status": "partial",
-            "passed": 8,
             "failed": null,
-            "pending": null
+            "passed": 8,
+            "pending": null,
+            "status": "partial"
           },
           "category": "high_quality",
           "received": 8
@@ -594,8 +594,8 @@
     "tasks": [
       {
         "task": "push_pull",
-        "passed_unique_assets": 263,
-        "registered_success_receipts": 268
+        "passed_unique_assets": 264,
+        "registered_success_receipts": 269
       },
       {
         "task": "knob",
@@ -659,7 +659,7 @@
       }
     ],
     "unique_passed_assets": 1966,
-    "registered_success_receipts": 2113,
+    "registered_success_receipts": 2114,
     "unclassified_success_receipts": 91
   },
   "unit": "unique_whole_asset_or_scene"
