@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-12-07",
+  "as_of": "2026-12-08",
   "categories": [
     {
       "key": "push_pull",
@@ -538,10 +538,10 @@
         },
         {
           "acceptance": {
-            "status": "partial",
-            "passed": 573,
             "failed": null,
-            "pending": null
+            "passed": 573,
+            "pending": null,
+            "status": "partial"
           },
           "category": "high_quality",
           "received": 576
@@ -561,6 +561,24 @@
       "production_date": null,
       "receipt_date": "2026-12-07",
       "received": 580
+    },
+    {
+      "categories": [
+        {
+          "acceptance": {
+            "status": "partial",
+            "passed": 8,
+            "failed": null,
+            "pending": null
+          },
+          "category": "high_quality",
+          "received": 8
+        }
+      ],
+      "cumulative_unique": 3479,
+      "production_date": null,
+      "receipt_date": "2026-12-08",
+      "received": 8
     }
   ],
   "production": {
@@ -576,13 +594,13 @@
     "tasks": [
       {
         "task": "push_pull",
-        "passed_unique_assets": 261,
-        "registered_success_receipts": 266
+        "passed_unique_assets": 263,
+        "registered_success_receipts": 268
       },
       {
         "task": "knob",
-        "passed_unique_assets": 126,
-        "registered_success_receipts": 131
+        "passed_unique_assets": 127,
+        "registered_success_receipts": 132
       },
       {
         "task": "button",
@@ -596,8 +614,8 @@
       },
       {
         "task": "open_close",
-        "passed_unique_assets": 526,
-        "registered_success_receipts": 578
+        "passed_unique_assets": 531,
+        "registered_success_receipts": 583
       },
       {
         "task": "shake",
@@ -631,8 +649,8 @@
       },
       {
         "task": "mechanism_motion",
-        "passed_unique_assets": 40,
-        "registered_success_receipts": 40
+        "passed_unique_assets": 41,
+        "registered_success_receipts": 41
       },
       {
         "task": "container_fit",
@@ -640,8 +658,8 @@
         "registered_success_receipts": 0
       }
     ],
-    "unique_passed_assets": 1958,
-    "registered_success_receipts": 2104,
+    "unique_passed_assets": 1966,
+    "registered_success_receipts": 2113,
     "unclassified_success_receipts": 91
   },
   "unit": "unique_whole_asset_or_scene"
