@@ -544,13 +544,13 @@
             "status": "unregistered"
           },
           "category": "high_quality",
-          "received": 517
+          "received": 546
         }
       ],
-      "cumulative_unique": 3411,
+      "cumulative_unique": 3440,
       "production_date": null,
       "receipt_date": "2026-12-07",
-      "received": 520
+      "received": 549
     }
   ],
   "production": {
