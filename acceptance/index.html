@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="截至 2026-12-08 的资产接收与团队验收分类汇总。只展示汇总数量，区分接收日期与生产日期。">
+  <meta name="description" content="截至 2026-12-09 的资产接收与团队验收分类汇总。只展示汇总数量，区分接收日期与生产日期。">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'sha256-wTqVr+zGKv/6KY2zONA7pOLxqrMcZgYc2M1z7JRFb54='; connect-src 'self'">
-  <title>资产接收与验收 · 截至 2026-12-08</title>
+  <title>资产接收与验收 · 截至 2026-12-09</title>
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
@@ -15,7 +15,7 @@
   <p class="eyebrow">资产交付汇总</p>
   <h1>资产接收与验收</h1>
   <p class="lead">按首次入库日期与类别查看已接收资产，记录团队验收进度。数量以去重后的唯一整机或场景为单位，按钮和旋钮控件不另加计数。</p>
-  <p class="date-line">统计截至 <strong><time datetime="2026-12-08">2026-12-08</time></strong>（包含当日接收） · 生产日期未提供</p>
+  <p class="date-line">统计截至 <strong><time datetime="2026-12-09">2026-12-09</time></strong>（包含当日接收） · 生产日期未提供</p>
   <nav aria-label="站点导航"><a href="../index.html">资产展示</a><a href="../production.html">生产动态</a><a href="./verified/">验收展示</a><a href="./summary.json">聚合 JSON</a></nav>
 </header>
 <main class="wrap" id="main">
@@ -25,10 +25,10 @@
       <dd><span id="production-high-total">685</span> <small>高标准资产</small></dd>
       <small>最近生产日报 <time id="production-date" datetime="2026-12-07">2026-12-07</time><br>当日代码 <span id="production-code-added">+4</span> · 高标准 <span id="production-high-added">+38</span></small></div><div><dt>累计已接收</dt><dd>3,508</dd><small>代码资产 2,895 · 高质量资产 613</small><small>2026-12-08 首次入库 37</small></div>
     
-    <div><dt>累计已确认通过</dt><dd>1,988</dd><small>仅含已确认数 · 其余状态未知</small></div>
+    <div><dt>累计已确认通过</dt><dd>1,993</dd><small>仅含已确认数 · 其余状态未知</small></div>
   </dl>
   <section class="panel" id="cumulative" aria-labelledby="cumulative-title">
-    <div class="panel-head"><h2 id="cumulative-title">累计已接收分类</h2><p>截至 2026-12-08，每个唯一资产只计入一次。</p></div>
+    <div class="panel-head"><h2 id="cumulative-title">累计已接收分类</h2><p>截至 2026-12-09，每个唯一资产只计入一次。</p></div>
     <div class="table-wrap" role="region" aria-label="累计分类表" tabindex="0">
       <table class="cumulative-table"><caption>累计已接收为各日首次入库数之和；累计已确认通过只累加已提供的通过数，含未知状态时不代表最终通过总数。</caption><thead><tr><th scope="col">类别</th><th scope="col">累计已接收</th><th scope="col">累计已确认通过</th><th scope="col">验收状态</th></tr></thead><tbody><tr><th scope="row">推拉</th><td>505</td><td class="acceptance">41</td><td class="acceptance">仅含已确认数 · 其余状态未知</td></tr>
 <tr><th scope="row">纯按钮整机</th><td>228</td><td class="acceptance">186</td><td class="acceptance">仅含已确认数 · 其余状态未知</td></tr>
@@ -42,7 +42,7 @@
 <tr><th scope="row">插接</th><td>200</td><td class="acceptance">103</td><td class="acceptance">仅含已确认数 · 其余状态未知</td></tr>
 <tr><th scope="row">长物件</th><td>114</td><td class="acceptance">94</td><td class="acceptance">仅含已确认数 · 其余状态未知</td></tr>
 <tr><th scope="row">控制件（类型未细分）</th><td>115</td><td class="acceptance">57</td><td class="acceptance">仅含已确认数 · 其余状态未知</td></tr>
-<tr><th scope="row">高质量资产</th><td>613</td><td class="acceptance">603</td><td class="acceptance">仅含已确认数 · 其余状态未知</td></tr></tbody><tfoot><tr><th scope="row">合计</th><td>3,508</td><td class="acceptance">1,988</td><td class="acceptance">仅含已确认数 · 其余状态未知</td></tr></tfoot></table>
+<tr><th scope="row">高质量资产</th><td>613</td><td class="acceptance">608</td><td class="acceptance">仅含已确认数 · 其余状态未知</td></tr></tbody><tfoot><tr><th scope="row">合计</th><td>3,508</td><td class="acceptance">1,993</td><td class="acceptance">仅含已确认数 · 其余状态未知</td></tr></tfoot></table>
     </div>
   </section>
   <section class="panel" id="task-acceptance" aria-labelledby="task-acceptance-title">
@@ -50,7 +50,7 @@
     <div class="table-wrap" role="region" aria-label="实际 policy 任务验收表" tabindex="0">
       <table><caption>通过唯一资产按“任务＋资产”去重；同一资产多次成功可有多份回执，跨任务共享资产在总体只计一次。成功回执不等于全部试验次数。</caption>
         <thead><tr><th scope="col">实际任务</th><th scope="col">通过唯一资产</th><th scope="col">已登记成功回执</th><th scope="col">登记状态</th></tr></thead>
-        <tbody><tr><th scope="row">推拉</th><td>270</td><td>275</td><td class="acceptance">仅含已登记通过 · 其余状态未知</td></tr><tr><th scope="row">旋钮</th><td>127</td><td>132</td><td class="acceptance">仅含已登记通过 · 其余状态未知</td></tr><tr><th scope="row">按钮</th><td>203</td><td>203</td><td class="acceptance">仅含已登记通过 · 其余状态未知</td></tr><tr><th scope="row">拨杆</th><td>42</td><td>42</td><td class="acceptance">仅含已登记通过 · 其余状态未知</td></tr><tr><th scope="row">开合</th><td>542</td><td>594</td><td class="acceptance">仅含已登记通过 · 其余状态未知</td></tr><tr><th scope="row">摇晃</th><td>246</td><td>246</td><td class="acceptance">仅含已登记通过 · 其余状态未知</td></tr><tr><th scope="row">倾倒</th><td>203</td><td>203</td><td class="acceptance">仅含已登记通过 · 其余状态未知</td></tr><tr><th scope="row">搅拌</th><td>153</td><td>153</td><td class="acceptance">仅含已登记通过 · 其余状态未知</td></tr><tr><th scope="row">插接</th><td>102</td><td>102</td><td class="acceptance">仅含已登记通过 · 其余状态未知</td></tr><tr><th scope="row">长物件抓取</th><td>45</td><td>45</td><td class="acceptance">仅含已登记通过 · 其余状态未知</td></tr><tr><th scope="row">滑动控制件</th><td>9</td><td>9</td><td class="acceptance">仅含已登记通过 · 其余状态未知</td></tr><tr><th scope="row">通用机构行程</th><td>45</td><td>45</td><td class="acceptance">仅含已登记通过 · 其余状态未知</td></tr><tr><th scope="row">容器容纳</th><td>—</td><td>—</td><td class="acceptance">尚无已登记通过记录</td></tr></tbody><tfoot><tr><th scope="row">总体去重</th><td>1,988</td><td>2,140</td><td class="acceptance">总体按唯一资产去重</td></tr></tfoot>
+        <tbody><tr><th scope="row">推拉</th><td>272</td><td>277</td><td class="acceptance">仅含已登记通过 · 其余状态未知</td></tr><tr><th scope="row">旋钮</th><td>128</td><td>133</td><td class="acceptance">仅含已登记通过 · 其余状态未知</td></tr><tr><th scope="row">按钮</th><td>203</td><td>203</td><td class="acceptance">仅含已登记通过 · 其余状态未知</td></tr><tr><th scope="row">拨杆</th><td>43</td><td>43</td><td class="acceptance">仅含已登记通过 · 其余状态未知</td></tr><tr><th scope="row">开合</th><td>544</td><td>596</td><td class="acceptance">仅含已登记通过 · 其余状态未知</td></tr><tr><th scope="row">摇晃</th><td>246</td><td>246</td><td class="acceptance">仅含已登记通过 · 其余状态未知</td></tr><tr><th scope="row">倾倒</th><td>203</td><td>203</td><td class="acceptance">仅含已登记通过 · 其余状态未知</td></tr><tr><th scope="row">搅拌</th><td>153</td><td>153</td><td class="acceptance">仅含已登记通过 · 其余状态未知</td></tr><tr><th scope="row">插接</th><td>102</td><td>102</td><td class="acceptance">仅含已登记通过 · 其余状态未知</td></tr><tr><th scope="row">长物件抓取</th><td>45</td><td>45</td><td class="acceptance">仅含已登记通过 · 其余状态未知</td></tr><tr><th scope="row">滑动控制件</th><td>9</td><td>9</td><td class="acceptance">仅含已登记通过 · 其余状态未知</td></tr><tr><th scope="row">通用机构行程</th><td>47</td><td>47</td><td class="acceptance">仅含已登记通过 · 其余状态未知</td></tr><tr><th scope="row">容器容纳</th><td>—</td><td>—</td><td class="acceptance">尚无已登记通过记录</td></tr></tbody><tfoot><tr><th scope="row">总体去重</th><td>1,993</td><td>2,148</td><td class="acceptance">总体按唯一资产去重</td></tr></tfoot>
       </table>
     </div>
     <div class="panel-head"><p>尚无记录表示暂未登记可核验的通过证据，其余资产验收状态未知。图片、源方 QA 与原件接收核对均不作为通过记录。</p><p>另有 91 份已登记成功回执的任务证据尚不明确，已计入总体去重数，未归入上述任务。</p></div>
@@ -66,8 +66,8 @@
     <table>
       <caption>已接收为去重后当日首次入库数；未列类别当日新增为 0。</caption>
       <thead><tr><th scope="col">类别</th><th scope="col">已接收</th><th scope="col">团队验收</th><th scope="col">通过率 / 已确认占比</th></tr></thead>
-      <tbody><tr><th scope="row">高质量资产</th><td>37</td><td class="acceptance">已确认通过 30 · 其余状态未知</td><td>81.1%<span class="acceptance">（已确认占比，下限）</span></td></tr></tbody>
-      <tfoot><tr><th scope="row">合计</th><td>37</td><td class="acceptance">已确认通过 30 · 其余状态未知</td><td>81.1%<span class="acceptance">（已确认占比，下限）</span></td></tr></tfoot>
+      <tbody><tr><th scope="row">高质量资产</th><td>37</td><td class="acceptance">已确认通过 35 · 其余状态未知</td><td>94.6%<span class="acceptance">（已确认占比，下限）</span></td></tr></tbody>
+      <tfoot><tr><th scope="row">合计</th><td>37</td><td class="acceptance">已确认通过 35 · 其余状态未知</td><td>94.6%<span class="acceptance">（已确认占比，下限）</span></td></tr></tfoot>
     </table>
   </div>
 </section>
@@ -225,7 +225,7 @@
     </ul>
   </section>
 </main>
-<footer class="wrap"><p>统计截至 2026-12-08。本页只展示接收与验收汇总。</p></footer>
+<footer class="wrap"><p>统计截至 2026-12-09。本页只展示接收与验收汇总。</p></footer>
 <script>(() => {
   if (!/^https?:$/.test(location.protocol)) return;
   const field = id => document.getElementById('production-' + id);

@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-12-08",
+  "as_of": "2026-12-09",
   "categories": [
     {
       "key": "push_pull",
@@ -566,10 +566,10 @@
       "categories": [
         {
           "acceptance": {
+            "status": "partial",
+            "passed": 35,
             "failed": null,
-            "passed": 30,
-            "pending": null,
-            "status": "partial"
+            "pending": null
           },
           "category": "high_quality",
           "received": 37
@@ -594,13 +594,13 @@
     "tasks": [
       {
         "task": "push_pull",
-        "passed_unique_assets": 270,
-        "registered_success_receipts": 275
+        "passed_unique_assets": 272,
+        "registered_success_receipts": 277
       },
       {
         "task": "knob",
-        "passed_unique_assets": 127,
-        "registered_success_receipts": 132
+        "passed_unique_assets": 128,
+        "registered_success_receipts": 133
       },
       {
         "task": "button",
@@ -609,13 +609,13 @@
       },
       {
         "task": "lever",
-        "passed_unique_assets": 42,
-        "registered_success_receipts": 42
+        "passed_unique_assets": 43,
+        "registered_success_receipts": 43
       },
       {
         "task": "open_close",
-        "passed_unique_assets": 542,
-        "registered_success_receipts": 594
+        "passed_unique_assets": 544,
+        "registered_success_receipts": 596
       },
       {
         "task": "shake",
@@ -649,8 +649,8 @@
       },
       {
         "task": "mechanism_motion",
-        "passed_unique_assets": 45,
-        "registered_success_receipts": 45
+        "passed_unique_assets": 47,
+        "registered_success_receipts": 47
       },
       {
         "task": "container_fit",
@@ -658,8 +658,8 @@
         "registered_success_receipts": 0
       }
     ],
-    "unique_passed_assets": 1988,
-    "registered_success_receipts": 2140,
+    "unique_passed_assets": 1993,
+    "registered_success_receipts": 2148,
     "unclassified_success_receipts": 91
   },
   "unit": "unique_whole_asset_or_scene"
