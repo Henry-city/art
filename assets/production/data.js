@@ -755,6 +755,36 @@ window.PRODUCTION_DATA = {
       "gptUsdUnits": 33331111,
       "claudeCnyFen": 0,
       "accountCount": 10
+    },
+    {
+      "date": "2026-12-07",
+      "codeAdded": 4,
+      "highStandardAdded": 38,
+      "note": "按交付资产修改时间汇总北京时间当日 12:00 至次日 12:00 的产量。GPT 费用使用固定日报值。",
+      "thumbnails": [
+        {
+          "category": "code",
+          "id": "2026-12-07-daily-code-001-004",
+          "kind": "overview",
+          "name": "代码资产 · 001–004",
+          "src": "assets/production/2026-12-07/daily-code-001-004-46771d9de7.jpg",
+          "width": 2000,
+          "height": 340
+        },
+        {
+          "category": "high",
+          "id": "2026-12-07-daily-high-001-038",
+          "kind": "overview",
+          "name": "高标准资产 · 001–038",
+          "src": "assets/production/2026-12-07/daily-high-001-038-2a93d4a786.jpg",
+          "width": 2500,
+          "height": 2720
+        }
+      ],
+      "sheets": [],
+      "gptUsdUnits": 33331111,
+      "claudeCnyFen": 0,
+      "accountCount": 10
     }
   ]
 };
