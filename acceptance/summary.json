@@ -566,19 +566,19 @@
       "categories": [
         {
           "acceptance": {
-            "status": "partial",
-            "passed": 15,
             "failed": null,
-            "pending": null
+            "passed": 15,
+            "pending": null,
+            "status": "partial"
           },
           "category": "high_quality",
-          "received": 15
+          "received": 26
         }
       ],
-      "cumulative_unique": 3486,
+      "cumulative_unique": 3497,
       "production_date": null,
       "receipt_date": "2026-12-08",
-      "received": 15
+      "received": 26
     }
   ],
   "production": {
