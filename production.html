@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="查看高标准资产与代码资产的每日生产记录、累计数量和 API 消耗。">
   <title>生产动态 · Articulated Assets</title>
-  <link rel="stylesheet" href="styles.css?v=20261128">
+  <link rel="stylesheet" href="styles.css?v=tasks20261208">
   <link rel="stylesheet" href="production.css?v=20261128">
 </head>
 <body class="production-page">
   <a class="skip-link" href="#production-app">跳到内容</a>
-  <header class="site-header"><div class="shell topbar"><a class="brand" href="./index.html">Articulated Assets</a><nav class="site-nav" aria-label="主导航"><a href="./index.html">资产展示</a><a href="./production.html" aria-current="page">生产动态</a></nav><a class="report-issue" href="https://tally.so/r/2javLg" target="_blank" rel="noopener noreferrer">Report Issue</a></div></header>
+  <header class="site-header"><div class="shell topbar"><a class="brand" href="./index.html">Articulated Assets</a><nav class="site-nav" aria-label="主导航"><a href="./index.html">资产展示</a><a href="./production.html" aria-current="page">生产动态</a><a href="./tasks.html">需求与 Prompt</a><a href="./task-dispatch.html">任务分派</a></nav><a class="report-issue" href="https://tally.so/r/2javLg" target="_blank" rel="noopener noreferrer">Report Issue</a></div></header>
   <main id="production-app" class="shell">
     <header class="production-heading"><div><p class="overline">PRODUCTION LOG</p><h1>生产动态</h1><p class="lead">记录每天的生产，让每一份积累都有迹可循。</p></div><div class="heading-meta"><span id="latest-date"></span><span class="pool-pill">GPT 号池 <strong id="account-count">—</strong> 个账号</span></div></header>
     <section aria-label="统计范围" class="toolbar"><div class="segments" role="group" aria-label="统计方式"><button type="button" data-mode="day" aria-pressed="true">按日</button><button type="button" data-mode="month" aria-pressed="false">按月</button><button type="button" data-mode="all" aria-pressed="false">累计</button></div><label id="period-label" class="date-field"><span>日期</span><input id="period-input" type="date" aria-label="统计日期"></label><button type="button" id="latest-button" class="quiet-button">最新记录</button><div class="toolbar-actions"><button type="button" id="add-record" class="primary-button">录入日报</button></div></section>
