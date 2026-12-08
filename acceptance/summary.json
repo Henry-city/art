@@ -572,13 +572,13 @@
             "status": "partial"
           },
           "category": "high_quality",
-          "received": 33
+          "received": 37
         }
       ],
-      "cumulative_unique": 3504,
+      "cumulative_unique": 3508,
       "production_date": null,
       "receipt_date": "2026-12-08",
-      "received": 33
+      "received": 37
     }
   ],
   "production": {
