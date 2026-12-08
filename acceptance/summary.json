@@ -566,27 +566,27 @@
       "categories": [
         {
           "acceptance": {
-            "status": "partial",
-            "passed": 25,
             "failed": null,
-            "pending": null
+            "passed": 25,
+            "pending": null,
+            "status": "partial"
           },
           "category": "high_quality",
-          "received": 26
+          "received": 31
         }
       ],
-      "cumulative_unique": 3497,
+      "cumulative_unique": 3502,
       "production_date": null,
       "receipt_date": "2026-12-08",
-      "received": 26
+      "received": 31
     }
   ],
   "production": {
-    "as_of": "2026-12-06",
-    "code": 3448,
-    "code_added": 0,
-    "high_standard": 647,
-    "high_standard_added": 28
+    "as_of": "2026-12-07",
+    "code": 3452,
+    "code_added": 4,
+    "high_standard": 685,
+    "high_standard_added": 38
   },
   "schema_version": 2,
   "task_acceptance": {
