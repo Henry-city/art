@@ -295,7 +295,7 @@ function report(date, assets, sheets) {
     (costway ? '高标准资产含 ' + costway + ' 个 Costway 资产。' : '');
   return {
     date, codeAdded: code.length - prior, highStandardAdded: high.length,
-    note: '按交付资产修改时间汇总北京时间当日 12:00 至次日 12:00 的产量。' + detail + 'GPT 费用使用固定日报值。',
+    note: '按交付资产修改时间汇总北京时间当日 12:00 至次日 12:00 的产量。' + detail + (C.gptHidden(date) ? 'GPT 消耗暂不展示。' : 'GPT 费用使用固定日报值。'),
     thumbnails: sheets.map(({file, assets, ...thumbnail}) => thumbnail),
     sheets: []
   };
@@ -312,7 +312,7 @@ function publish(date, staging, assets, sheets) {
     }
     const record = {
       ...report(date, assets, sheets),
-      gptUsdUnits: existing?.gptUsdUnits ?? C.decimalUnits('3333.1111', 4),
+      gptUsdUnits: C.gptHidden(date) ? null : existing?.gptUsdUnits ?? C.decimalUnits('3333.1111', 4),
       claudeCnyFen: existing?.claudeCnyFen ?? 0,
       accountCount: existing?.accountCount ?? C.totals(data, date).accountCount ?? 0
     };

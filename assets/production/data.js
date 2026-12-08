@@ -541,7 +541,7 @@ window.PRODUCTION_DATA = {
       "date": "2026-12-03",
       "codeAdded": 280,
       "highStandardAdded": 64,
-      "note": "按交付资产修改时间汇总北京时间当日 12:00 至次日 12:00 的产量。代码资产含补交的 175 个历史资产。GPT 费用使用固定日报值。",
+      "note": "按交付资产修改时间汇总北京时间当日 12:00 至次日 12:00 的产量。代码资产含补交的 175 个历史资产。GPT 消耗暂不展示。",
       "thumbnails": [
         {
           "category": "code",
@@ -617,7 +617,7 @@ window.PRODUCTION_DATA = {
         }
       ],
       "sheets": [],
-      "gptUsdUnits": 33331111,
+      "gptUsdUnits": null,
       "claudeCnyFen": 0,
       "accountCount": 10
     },
@@ -625,7 +625,7 @@ window.PRODUCTION_DATA = {
       "date": "2026-12-04",
       "codeAdded": 174,
       "highStandardAdded": 61,
-      "note": "按交付资产修改时间汇总北京时间当日 12:00 至次日 12:00 的产量。GPT 费用使用固定日报值。",
+      "note": "按交付资产修改时间汇总北京时间当日 12:00 至次日 12:00 的产量。GPT 消耗暂不展示。",
       "thumbnails": [
         {
           "category": "code",
@@ -683,7 +683,7 @@ window.PRODUCTION_DATA = {
         }
       ],
       "sheets": [],
-      "gptUsdUnits": 33331111,
+      "gptUsdUnits": null,
       "claudeCnyFen": 0,
       "accountCount": 10
     },
@@ -691,7 +691,7 @@ window.PRODUCTION_DATA = {
       "date": "2026-12-05",
       "codeAdded": 145,
       "highStandardAdded": 23,
-      "note": "按交付资产修改时间汇总北京时间当日 12:00 至次日 12:00 的产量。GPT 费用使用固定日报值。",
+      "note": "按交付资产修改时间汇总北京时间当日 12:00 至次日 12:00 的产量。GPT 消耗暂不展示。",
       "thumbnails": [
         {
           "category": "code",
@@ -731,7 +731,7 @@ window.PRODUCTION_DATA = {
         }
       ],
       "sheets": [],
-      "gptUsdUnits": 33331111,
+      "gptUsdUnits": null,
       "claudeCnyFen": 0,
       "accountCount": 10
     },
@@ -739,7 +739,7 @@ window.PRODUCTION_DATA = {
       "date": "2026-12-06",
       "codeAdded": 0,
       "highStandardAdded": 28,
-      "note": "按交付资产修改时间汇总北京时间当日 12:00 至次日 12:00 的产量。GPT 费用使用固定日报值。",
+      "note": "按交付资产修改时间汇总北京时间当日 12:00 至次日 12:00 的产量。GPT 消耗暂不展示。",
       "thumbnails": [
         {
           "category": "high",
@@ -752,7 +752,7 @@ window.PRODUCTION_DATA = {
         }
       ],
       "sheets": [],
-      "gptUsdUnits": 33331111,
+      "gptUsdUnits": null,
       "claudeCnyFen": 0,
       "accountCount": 10
     },
@@ -760,7 +760,7 @@ window.PRODUCTION_DATA = {
       "date": "2026-12-07",
       "codeAdded": 4,
       "highStandardAdded": 38,
-      "note": "按交付资产修改时间汇总北京时间当日 12:00 至次日 12:00 的产量。GPT 费用使用固定日报值。",
+      "note": "按交付资产修改时间汇总北京时间当日 12:00 至次日 12:00 的产量。GPT 消耗暂不展示。",
       "thumbnails": [
         {
           "category": "code",
@@ -782,7 +782,7 @@ window.PRODUCTION_DATA = {
         }
       ],
       "sheets": [],
-      "gptUsdUnits": 33331111,
+      "gptUsdUnits": null,
       "claudeCnyFen": 0,
       "accountCount": 10
     }

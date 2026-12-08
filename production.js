@@ -38,8 +38,11 @@
   function costCard(name, currency, places, value, total, count) {
     const box = el('article', 'cost');
     const head = el('div', 'cost-head'); head.append(el('h3', '', name), el('span', 'currency-chip', currency));
-    const val = el('p', 'cost-value'); val.append(el('span', 'currency-symbol', currency === 'USD' ? '$' : '¥'), document.createTextNode(count || mode === 'all' ? C.money(value, places) : '—'));
-    const foot = el('div', 'cost-total'); foot.append(el('span', '', mode === 'all' ? '全部历史累计消耗' : '截至期末累计'), el('strong', '', (currency === 'USD' ? '$ ' : '¥ ') + C.money(total, places)));
+    const symbol = currency === 'USD' ? '$' : '¥';
+    const val = el('p', 'cost-value');
+    if (value === null) val.textContent = '---';
+    else val.append(el('span', 'currency-symbol', symbol), document.createTextNode(count || mode === 'all' ? C.money(value, places) : '—'));
+    const foot = el('div', 'cost-total'); foot.append(el('span', '', mode === 'all' ? '全部历史累计消耗' : '截至期末累计'), el('strong', '', total === null ? '---' : symbol + ' ' + C.money(total, places)));
     box.append(head, val, foot); return box;
   }
   function render() {
@@ -101,7 +104,7 @@
       const closing = C.totals(data, r.date), row = el('tr'), date = el('td'), button = el('button', 'date-button', r.date);
       button.type = 'button'; button.addEventListener('click', () => {mode = 'day'; period = r.date; page = 0; render(); $('range-title').scrollIntoView({block:'start'});}); date.append(button); row.append(date);
       for (const [added, total] of [[r.highStandardAdded, closing.highStandard], [r.codeAdded, closing.code]]) {const cell = el('td'); cell.append(el('span', 'added', '+' + number(added)), el('span', 'total', '/ ' + number(total))); row.append(cell);}
-      row.append(el('td', '', '$ ' + C.money(r.gptUsdUnits, 4)), el('td', '', '¥ ' + C.money(r.claudeCnyFen, 2)), el('td', '', r.accountCount + ' 个')); return row;
+      row.append(el('td', '', r.gptUsdUnits === null ? '---' : '$ ' + C.money(r.gptUsdUnits, 4)), el('td', '', '¥ ' + C.money(r.claudeCnyFen, 2)), el('td', '', r.accountCount + ' 个')); return row;
     });
     if (!rows.length) {const row = el('tr'), td = el('td', '', '该范围暂无日报'); td.colSpan = 6; row.append(td); rows.push(row);}
     $('history-body').replaceChildren(...rows);
@@ -127,7 +130,12 @@
     field('date').value = date;
     field('accountCount').value = row?.accountCount ?? C.totals(data, data.records.at(-1)?.date || data.baseline.date).accountCount ?? 0;
     field('highStandardAdded').value = row?.highStandardAdded ?? 0; field('codeAdded').value = row?.codeAdded ?? 0;
-    field('gptUsd').value = C.money(row?.gptUsdUnits ?? 0, 4, false); field('claudeCny').value = C.money(row?.claudeCnyFen ?? 0, 2, false); field('note').value = row?.note || '';
+    const hideGpt = C.gptHidden(date);
+    field('gptUsd').disabled = hideGpt;
+    field('gptUsd').required = !hideGpt;
+    field('gptUsd').placeholder = hideGpt ? '---' : '';
+    field('gptUsd').value = hideGpt ? '' : C.money(row?.gptUsdUnits ?? 0, 4, false);
+    field('claudeCny').value = C.money(row?.claudeCnyFen ?? 0, 2, false); field('note').value = row?.note || '';
     field('highImages').value = ''; field('codeImages').value = '';
     $('record-existing').textContent = row ? '这一天已有日报。保存将更新当天数据并重新计算后续累计，已有缩略图和其他日期的记录保留。' : '新日报会按日期加入历史，累计数自动更新。';
     $('record-error').textContent = '';
@@ -152,7 +160,7 @@
     e.preventDefault(); const saveButton = $('save-record'); saveButton.disabled = true; saveButton.textContent = '保存中…'; $('record-error').textContent = '';
     try {
       const date = field('date').value, existing = data.records.find(r => r.date === date);
-      const record = {date, highStandardAdded:Number(field('highStandardAdded').value),codeAdded:Number(field('codeAdded').value),gptUsdUnits:C.decimalUnits(field('gptUsd').value,4),claudeCnyFen:C.decimalUnits(field('claudeCny').value,2),accountCount:Number(field('accountCount').value),note:field('note').value.trim(),thumbnails:[...(existing?.thumbnails || [])],sheets:[...(existing?.sheets || [])]};
+      const record = {date, highStandardAdded:Number(field('highStandardAdded').value),codeAdded:Number(field('codeAdded').value),gptUsdUnits:C.gptHidden(date) ? null : C.decimalUnits(field('gptUsd').value,4),claudeCnyFen:C.decimalUnits(field('claudeCny').value,2),accountCount:Number(field('accountCount').value),note:field('note').value.trim(),thumbnails:[...(existing?.thumbnails || [])],sheets:[...(existing?.sheets || [])]};
       C.upsert(data, record);
       for (const [name, cat] of [['highImages','high'],['codeImages','code']]) for (const file of field(name).files) {
         const src = await shrinkImage(file); record.thumbnails.push({id:date + '-' + cat + '-' + Date.now() + '-' + record.thumbnails.length,category:cat,kind:field('imageKind').value,name:file.name.replace(/\.[^.]+$/,''),src});

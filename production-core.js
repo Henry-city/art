@@ -1,6 +1,7 @@
 (function (root) {
   'use strict';
-  const FIELDS = ['highStandardAdded', 'codeAdded', 'gptUsdUnits', 'claudeCnyFen'];
+  const FIELDS = ['highStandardAdded', 'codeAdded', 'claudeCnyFen'];
+  const gptHidden = date => date >= '2026-12-03';
   const integer = (n, label) => {
     if (!Number.isSafeInteger(n) || n < 0) throw new Error(label + '必须是非负整数。');
     return n;
@@ -17,6 +18,7 @@
     return integer(Number(a) * 10 ** places + Number(b.padEnd(places, '0')), '金额');
   }
   function money(n, places, grouped = true) {
+    if (n === null) return '---';
     integer(n, '金额');
     const scale = 10 ** places;
     const whole = Math.floor(n / scale);
@@ -32,11 +34,17 @@
     ['highStandard', 'code', 'gptUsdUnits', 'claudeCnyFen'].forEach(k => integer(b[k], k));
     const dates = new Set();
     let previous = b.date;
-    const sorted = [...data.records].sort((a, z) => String(a.date).localeCompare(String(z.date)));
+    const sorted = [...data.records].sort((a, z) => String(a.date).localeCompare(String(z.date))).map(record => {
+      if (!gptHidden(record.date)) return record;
+      const hidden = {...record, gptUsdUnits: null};
+      if (typeof hidden.note === 'string') hidden.note = hidden.note.replaceAll('GPT 费用使用固定日报值。', 'GPT 消耗暂不展示。');
+      return hidden;
+    });
     for (const r of sorted) {
       if (!validDate(r.date) || r.date <= b.date || dates.has(r.date)) throw new Error('日报日期无效、重复或早于初始余额。');
       dates.add(r.date); previous = r.date;
       FIELDS.forEach(k => integer(r[k], k)); integer(r.accountCount, '号池账号数');
+      if (!gptHidden(r.date)) integer(r.gptUsdUnits, 'gptUsdUnits');
       if (r.note !== undefined && (typeof r.note !== 'string' || r.note.length > 1000)) throw new Error('备注最多 1,000 字。');
       if (!Array.isArray(r.thumbnails) || !Array.isArray(r.sheets)) throw new Error('缩略图列表无效。');
       const ids = new Set();
@@ -55,13 +63,15 @@
   }
   function totals(data, through) {
     const b = data.baseline;
-    const out = {highStandard: b.highStandard, code: b.code, gptUsdUnits: b.gptUsdUnits, claudeCnyFen: b.claudeCnyFen, accountCount: null, asOf: b.date};
+    const out = {highStandard: b.highStandard, code: b.code, gptUsdUnits: gptHidden(through) ? null : b.gptUsdUnits, claudeCnyFen: b.claudeCnyFen, accountCount: null, asOf: b.date};
     for (const r of data.records) if (r.date <= through) {
       out.highStandard += r.highStandardAdded; out.code += r.codeAdded;
-      out.gptUsdUnits += r.gptUsdUnits; out.claudeCnyFen += r.claudeCnyFen;
+      if (out.gptUsdUnits !== null) out.gptUsdUnits += r.gptUsdUnits;
+      out.claudeCnyFen += r.claudeCnyFen;
       out.accountCount = r.accountCount; out.asOf = r.date;
     }
-    ['highStandard', 'code', 'gptUsdUnits', 'claudeCnyFen'].forEach(k => integer(out[k], k));
+    ['highStandard', 'code', 'claudeCnyFen'].forEach(k => integer(out[k], k));
+    if (out.gptUsdUnits !== null) integer(out.gptUsdUnits, 'gptUsdUnits');
     return out;
   }
   function select(data, mode, value) {
@@ -71,6 +81,7 @@
     const records = data.records.filter(r => mode === 'all' || (mode === 'day' ? r.date === value : r.date.startsWith(value + '-')));
     const added = Object.fromEntries(FIELDS.map(k => [k, records.reduce((sum, r) => sum + r[k], 0)]));
     FIELDS.forEach(k => integer(added[k], k));
+    added.gptUsdUnits = gptHidden(end) ? null : integer(records.reduce((sum, r) => sum + r.gptUsdUnits, 0), 'gptUsdUnits');
     return {records, added, closing: totals(data, end), end, latest};
   }
   function upsert(data, record) {
@@ -83,7 +94,7 @@
     imported.records.forEach(r => rows.set(r.date, r));
     return validate({...base, records: [...rows.values()]});
   }
-  const api = {validate, validDate, decimalUnits, money, totals, select, upsert, merge, imagePath};
+  const api = {validate, validDate, decimalUnits, money, totals, select, upsert, merge, imagePath, gptHidden};
   root.ProductionCore = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -24,7 +24,7 @@ else {
     date: input.date,
     highStandardAdded: input.highStandardAdded,
     codeAdded: input.codeAdded,
-    gptUsdUnits: core.decimalUnits(input.gptUsd, 4),
+    gptUsdUnits: core.gptHidden(input.date) ? null : core.decimalUnits(input.gptUsd, 4),
     claudeCnyFen: core.decimalUnits(input.claudeCny, 2),
     accountCount: input.accountCount,
     note: input.note || '',
