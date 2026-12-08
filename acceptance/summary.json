@@ -566,10 +566,10 @@
       "categories": [
         {
           "acceptance": {
-            "status": "partial",
-            "passed": 30,
             "failed": null,
-            "pending": null
+            "passed": 30,
+            "pending": null,
+            "status": "partial"
           },
           "category": "high_quality",
           "received": 31
