@@ -582,11 +582,11 @@
     }
   ],
   "production": {
-    "as_of": "2026-12-07",
+    "as_of": "2026-12-08",
     "code": 3452,
-    "code_added": 4,
-    "high_standard": 685,
-    "high_standard_added": 38
+    "code_added": 0,
+    "high_standard": 694,
+    "high_standard_added": 9
   },
   "schema_version": 2,
   "task_acceptance": {
