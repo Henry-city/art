@@ -806,6 +806,36 @@ window.PRODUCTION_DATA = {
       "gptUsdUnits": null,
       "claudeCnyFen": 0,
       "accountCount": 10
+    },
+    {
+      "date": "2026-12-09",
+      "codeAdded": 0,
+      "highStandardAdded": 3,
+      "note": "按交付资产修改时间汇总北京时间当日 12:00 至次日 12:00 的产量。高标准资产含 1 个 Costway 资产。GPT 消耗暂不展示。",
+      "thumbnails": [
+        {
+          "category": "high",
+          "id": "2026-12-09-daily-high-001-002",
+          "kind": "overview",
+          "name": "高标准资产 · 001–002",
+          "src": "assets/production/2026-12-09/daily-high-001-002-75c8d67fe0.jpg",
+          "width": 1000,
+          "height": 340
+        },
+        {
+          "category": "high",
+          "id": "2026-12-09-daily-high-costway-001-001",
+          "kind": "overview",
+          "name": "高标准资产 · Costway · 001–001",
+          "src": "assets/production/2026-12-09/daily-high-costway-001-001-899603d872.jpg",
+          "width": 500,
+          "height": 340
+        }
+      ],
+      "sheets": [],
+      "gptUsdUnits": null,
+      "claudeCnyFen": 0,
+      "accountCount": 10
     }
   ]
 };
