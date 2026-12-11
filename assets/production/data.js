@@ -836,6 +836,17 @@ window.PRODUCTION_DATA = {
       "gptUsdUnits": null,
       "claudeCnyFen": 0,
       "accountCount": 10
+    },
+    {
+      "date": "2026-12-10",
+      "codeAdded": 0,
+      "highStandardAdded": 0,
+      "note": "按交付资产修改时间汇总北京时间当日 12:00 至次日 12:00 的产量。GPT 消耗暂不展示。",
+      "thumbnails": [],
+      "sheets": [],
+      "gptUsdUnits": null,
+      "claudeCnyFen": 0,
+      "accountCount": 10
     }
   ]
 };
